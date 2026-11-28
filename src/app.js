@@ -37,19 +37,23 @@ const clusterName = (id) => `${TXT.clusterWord} ${id}`;
 const catChip = (c) => `<span class="cat cat-${c}">${CATEGORIES[c].icon}${CATEGORIES[c].label}</span>`;
 
 // ------------------------------------------------------------------ stage scaling + theme
-// Display modes: fit = 1920×1080 design scaled with bars · fill = the design widens to the screen's
-// aspect (wide / ultra-wide screens) · stretch = scaled non-uniformly to cover the screen.
+// Display modes: fill (default) = the 1920×1080 design is scaled to the screen and the layout grows
+// to cover it, wider (ultra-wide) or taller (16:10 / 4:3 laptops), so any landscape screen is used
+// edge to edge with the same proportions · fit = 16:9 with bars · stretch = scaled non-uniformly.
 function fit() {
   const D = cfg.display;
   const w = innerWidth;
   const h = innerHeight;
   let W = 1920;
+  let H = 1080;
   let sx;
   let sy;
   if (D.mode === 'stretch') { sx = w / 1920; sy = h / 1080; } else {
     sx = sy = Math.min(w / 1920, h / 1080);
-    if (D.mode === 'fill' && w / h > 1920 / 1080) { sx = sy = h / 1080; W = Math.round(w / sx); }
+    if (D.mode === 'fill') { W = Math.max(1920, Math.round(w / sx)); H = Math.max(1080, Math.round(h / sy)); }
   }
+  document.documentElement.style.setProperty('--H', `${H}px`);
+  document.documentElement.style.setProperty('--oy', `${(H - 1080) / 2}px`);
   const st = document.documentElement.style;
   st.setProperty('--s', Math.min(sx, sy));
   st.setProperty('--sx', sx);
@@ -64,9 +68,9 @@ function fit() {
 // panels that are switched off give their room to the others
 function layoutGrid() {
   const cols = [];
-  if (shown('matrix')) cols.push('690fr');
-  cols.push('840fr');
-  if (shown('meter')) cols.push('270fr');
+  if (shown('matrix')) cols.push('680fr');
+  cols.push('820fr');
+  if (shown('meter')) cols.push('300fr');
   $('.grid').style.gridTemplateColumns = cols.join(' ');
   document.body.classList.toggle('no-foot', !shown('foot'));
 }
@@ -297,8 +301,8 @@ function showResult(m, counts) {
   if (B.resultReturnSec > 0) resultTimer = setTimeout(() => { if (state.mode === 'result') goAttract(); }, B.resultReturnSec * 1000);
 }
 
-// ------------------------------------------------------------------ failed formation: no modal —
-// a bar replaces the button for a moment and the balls that need changing get +1 / −1 badges.
+// ------------------------------------------------------------------ failed formation: a centred pop-up
+// ("No cluster formed" + closest-cluster hint + Try again). What Try again does is an admin setting.
 function showFail(counts) {
   const near = cfg.rules.showFailCompare ? closest(counts) : null;
   let fixes = '';
@@ -307,23 +311,44 @@ function showFail(counts) {
       const d = near.diff[bm.key];
       if (!d) continue;
       const txt = d > 0 ? `+${d}` : `−${-d}`;
-      const f = $(`#fix-${bm.key}`);
-      f.textContent = txt;
-      f.className = `fix show ${d > 0 ? 'more' : 'less'}`;
       fixes += `<span class="fb-chip ${d > 0 ? 'more' : 'less'}" style="--c:${bm.color}"><i></i>${bm.short} ${txt}</span>`;
+      if (B.tryAgain === 'keep') {
+        const f = $(`#fix-${bm.key}`);
+        f.textContent = txt;
+        f.className = `fix show ${d > 0 ? 'more' : 'less'}`;
+      }
     }
   }
-  $('#failBar').innerHTML = `${ICON.cross}<b>${TXT.failTitle}</b>${near ? `<span class="fb-sep"></span><span class="fb-near">${fmt(TXT.failClosest, { n: near.cluster.id })}</span>${fixes}` : `<span class="fb-sep"></span><span class="fb-near">${TXT.failNoHint}</span>`}`;
-  $('#failBar').classList.add('show');
-  applyShow();
   state.failKey = JSON.stringify(counts);
-  setStage('play');
+  if (!shown('fb.bar')) { toast(TXT.failTitle); setStage('play'); tryAgain(true); return; }
+  $('#fpIc').innerHTML = ICON.cross;
+  $('#fpHint').innerHTML = near
+    ? `<div class="fp-near">${fmt(TXT.failClosest, { n: near.cluster.id })}</div><div class="fp-chips">${fixes}</div>`
+    : `<div class="fp-near">${TXT.failNoHint}</div>`;
+  applyShow();
+  $('#failPop').classList.add('show');
+  setStage('failed');
 }
+
+const hideFailPop = () => $('#failPop').classList.toggle('show', false);
 
 function clearFail() {
   state.failKey = null;
-  $('#failBar').classList.remove('show');
+  hideFailPop();
   $$('.fix').forEach((f) => { f.className = 'fix'; });
+}
+
+// Try again: return (balls fly back to their rows) · clear (tube empties) · keep (balls stay, ±1 badges) · start (start screen)
+function tryAgain(auto) {
+  if (!auto) sfx.tap();
+  hideFailPop();
+  const act = B.tryAgain;
+  if (act === 'start') { goAttract(); return; }
+  setStage('play');
+  if (act === 'keep') return; // the badges stay until the mix changes
+  clearFail();
+  state.dropped = true;
+  if (act === 'clear') lab.clearTube(); else lab.returnAll();
 }
 
 // ------------------------------------------------------------------ modes
@@ -371,7 +396,7 @@ function submit() {
   const m = classify(counts);
   bumpStat((s) => { s.submits++; if (m) s.success[m.cluster.id] = (s.success[m.cluster.id] || 0) + 1; else s.fails++; });
   setStage('forming');
-  if (!m) { lab.failCluster(() => showFail(counts)); return; }
+  if (!m) { lab.failCluster(() => { if (state.mode === 'forming') showFail(counts); }); return; }
   $('#result').classList.add('prep');
   const anchor = $('#molAnchor').getBoundingClientRect();
   lab.formCluster({ ...m.cluster, glow: m.level.color }, anchor, () => showResult(m, counts));
@@ -441,7 +466,7 @@ function bindInput() {
     if (minus && state.mode === 'play') { if (!lab.removeOne(minus.dataset.key)) sfx.error(); return; }
   });
   $('#btnSubmit').addEventListener('click', submit);
-  $('#failBar').addEventListener('click', clearFail);
+  $('#btnTryAgain').addEventListener('click', () => { if (state.mode === 'failed') tryAgain(); });
   $('#btnRefs').addEventListener('click', openRefs);
   $('#btnRestart').addEventListener('click', () => { if (state.mode === 'play') { lab.clearTube(); sfx.back(); } });
   $('#btnSound').addEventListener('click', () => {

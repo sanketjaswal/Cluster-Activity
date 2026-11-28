@@ -52,8 +52,9 @@ export const COMPONENTS = [
   { key: 'foot.tags', screen: 'play', group: 'foot', label: 'Category tags', sel: '.foot-tags' },
   { key: 'foot.refs', screen: 'play', group: 'foot', label: 'References button', sel: '#btnRefs' },
   // feedback
-  { key: 'fb.bar', screen: 'fail', group: 'feedback', label: '“No cluster formed” bar', sel: '#failBar' },
-  { key: 'fb.badges', screen: 'fail', group: 'feedback', label: '+1 / −1 badges on the balls', sel: '.fix' },
+  { key: 'fb.bar', screen: 'fail', group: 'feedback', label: '“No cluster formed” pop-up', sel: '.fp-card' },
+  { key: 'fb.hint', screen: 'fail', group: 'feedback', label: 'Closest-cluster hint in the pop-up', sel: '#fpHint' },
+  { key: 'fb.badges', screen: 'fail', group: 'feedback', label: '+1 / −1 badges (when Try again keeps the balls)', sel: '.fix' },
   { key: 'fb.toast', screen: 'play', group: 'feedback', label: 'Pop-up messages', sel: '#toast' },
   // result screen
   { key: 'res.kicker', screen: 'result', label: 'Kicker', sel: '.res-kicker' },
@@ -106,7 +107,8 @@ export const DEFAULTS = {
 
     failTitle: 'No cluster formed',
     failNoHint: 'Match one column exactly',
-    failClosest: 'Cluster {n}:',
+    failClosest: 'Closest: Cluster {n}',
+    tryAgain: 'TRY AGAIN',
 
     toastEmpty: 'Drag a biomarker into the tube first',
     toastMax: '<b>{bm}</b> is at its maximum ({max})',
@@ -135,6 +137,7 @@ export const DEFAULTS = {
     tapToRemove: true,
     resultInsights: 1, // bullets shown on the result card
     fullscreenKey: true,
+    tryAgain: 'return', // after "not formed" → return: balls fly back · clear: tube empties · keep: balls stay (+1/−1 badges) · start: start screen
   },
 
   theme: {
@@ -170,7 +173,7 @@ export const DEFAULTS = {
   show: Object.fromEntries(COMPONENTS.map((c) => [c.key, c.def !== false])),
 
   display: {
-    mode: 'fill', // fit = keep 16:9 with bars · fill = widen the layout to the screen · stretch = scale to fill
+    mode: 'fill', // fill = layout grows to any landscape screen (wider or taller than 16:9) · fit = 16:9 with bars · stretch = scale to fill
     width: 1920, // screen size used by the admin live preview
     height: 1080,
     maxWidth: 0, // cap for the play-screen content width on ultra-wide screens (0 = no cap)

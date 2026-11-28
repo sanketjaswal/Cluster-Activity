@@ -242,10 +242,12 @@ function sectionFields(id) {
     case 'feedback':
       return [
         ['When no cluster forms', [...toggles((c) => c.group === 'feedback'),
-          F('rules.showFailCompare', 'Show which balls to add / remove', 'bool', { sel: '#failBar' }),
-          T('failTitle', 'Title', '#failBar'),
-          T('failClosest', 'Closest cluster label', '#failBar', { hint: PH + '{n}' }),
-          T('failNoHint', 'Text when the add/remove hint is off', '#failBar')].map((f) => ({ screen: 'fail', ...f }))],
+          F('behaviour.tryAgain', 'When “Try again” is tapped', 'select', { sel: '#btnTryAgain', options: TRY_AGAIN, hint: 'Also used when the pop-up is switched off.' }),
+          F('rules.showFailCompare', 'Show which balls to add / remove', 'bool', { sel: '#fpHint' }),
+          T('failTitle', 'Pop-up title', '.fp-title'),
+          T('failClosest', 'Closest cluster line', '#fpHint', { hint: PH + '{n}' }),
+          T('failNoHint', 'Line when the add/remove hint is off', '#fpHint'),
+          T('tryAgain', 'Try again button', '#btnTryAgain')].map((f) => ({ screen: 'fail', ...f }))],
         ['Pop-up messages', [
           T('toastEmpty', 'Form with an empty tube'),
           T('toastMax', 'Biomarker at its maximum', null, { type: 'html', hint: PH + '{bm} name, {max} pluses' }),
@@ -280,7 +282,7 @@ function sectionFields(id) {
       ]], ['Job code', [F('jobCode', 'Approved job code', 'text', { hint: 'Shown on the start screen and in the references sheet. Empty = hidden.', sel: '#attFoot', screen: 'start' })]]];
     case 'theme':
       return [['Brand colours', [
-        ['navy', 'Navy (titles, footer)'], ['navy-2', 'Footer background', '.foot'], ['ink', 'Body text'], ['muted', 'Secondary text'], ['royal', 'Royal blue'],
+        ['navy', 'Navy (titles, footer)'], ['navy-2', 'Navy dark (footer text)', '.foot'], ['ink', 'Body text'], ['muted', 'Secondary text'], ['royal', 'Royal blue'],
         ['blue', 'Blue accents'], ['teal', 'Teal (buttons)', '#btnSubmit'], ['teal-2', 'Teal dark'], ['mint', 'Mint highlights'], ['pink', 'Pink (warnings)'],
       ].map(([k, l, sel]) => F(`theme.${k}`, l, 'color', { sel }))], ['Surfaces', [
         ['bg1', 'Page background top'], ['bg2', 'Page background bottom'], ['panel', 'Panel background', '.panel'], ['line', 'Borders'], ['bay1', 'Tube bay top', '#tubeStage'], ['bay2', 'Tube bay bottom', '#tubeStage'],
@@ -342,6 +344,13 @@ function sectionFields(id) {
       return [];
   }
 }
+
+const TRY_AGAIN = [
+  ['return', 'Empty the tube · balls fly back to their rows'],
+  ['clear', 'Empty the tube · balls fade out'],
+  ['keep', 'Keep the balls · show +1 / −1 badges'],
+  ['start', 'Go back to the start screen'],
+];
 
 const CUSTOM = { rules: rulesHtml, fonts: fontsHtml, brand: brandHtml, display: displayHtml, stats: statsHtml, system: systemHtml };
 
@@ -418,7 +427,8 @@ function rulesHtml() {
     </section>
     ${groupHtml(['Hints', [
       F('rules.showHint', 'Outline the closest cluster column while building', 'bool', { sel: '#matrix', screen: 'play' }),
-      F('rules.showFailCompare', 'When no cluster forms, show which balls to add / remove', 'bool', { sel: '#failBar', screen: 'fail' }),
+      F('rules.showFailCompare', 'When no cluster forms, show which balls to add / remove', 'bool', { sel: '#fpHint', screen: 'fail' }),
+      F('behaviour.tryAgain', 'When “Try again” is tapped', 'select', { sel: '#btnTryAgain', screen: 'fail', options: TRY_AGAIN }),
     ]])}
     <section class="ag">
       <h3>Try it on the real screen</h3>
@@ -463,7 +473,7 @@ function fontsHtml() {
     }).join('');
 }
 
-const PRESETS = [[1920, 1080, 'Full HD 16:9'], [2560, 1080, 'Ultra-wide 21:9'], [3440, 1440, 'Ultra-wide QHD'], [3840, 1080, 'Super-wide 32:9'], [3840, 2160, '4K'], [5760, 1080, '3 × Full HD'], [7680, 2160, '2 × 4K wide'], [1280, 720, 'HD 720p']];
+const PRESETS = [[3840, 2160, '65″ 4K TV'], [1920, 1080, 'Full HD 16:9'], [1366, 768, 'Laptop 1366'], [1536, 864, 'Laptop 1536'], [1440, 900, 'Laptop 16:10'], [2560, 1600, 'Laptop 16:10 HiDPI'], [2560, 1080, 'Ultra-wide 21:9'], [3840, 1080, 'Super-wide 32:9'], [5760, 1080, '3 × Full HD'], [1024, 768, 'Old 4:3']];
 function displayHtml() {
   const d = draft.display;
   const ratio = (d.width / d.height).toFixed(2);
@@ -476,7 +486,7 @@ function displayHtml() {
       <p class="ag-p dim">Aspect ratio ${ratio} : 1 ${ratio > 1.8 ? '· wide screen' : ''}</p>
     </section>
     <section class="ag"><h3>How the app fits the screen</h3>
-      <div class="fit-grid">${[['fill', 'Fill width', 'Recommended. Height fits, the play screen widens to use the whole wide screen. Start & result stay centred.'], ['fit', 'Fit 16:9', 'Keeps the exact 1920×1080 design and adds bars on wider screens.'], ['stretch', 'Stretch', 'Fills every pixel by stretching. Shapes get distorted on wide screens.']]
+      <div class="fit-grid">${[['fill', 'Fill screen', 'Recommended. Works on any landscape screen (65″ TV, laptop, ultra-wide): everything scales to the screen and the layout grows to use its full width and height. Start & result stay centred.'], ['fit', 'Fit 16:9', 'Keeps the exact 1920×1080 design and adds bars on wider screens.'], ['stretch', 'Stretch', 'Fills every pixel by stretching. Shapes get distorted on wide screens.']]
         .map(([m, n, t]) => `<button class="fit ${d.mode === m ? 'on' : ''}" data-mode="${m}"><i class="fit-ic fit-${m}"><span></span></i><b>${n}</b><span>${t}</span></button>`).join('')}</div>
       ${d.mode === 'fill' ? field(F('display.maxWidth', 'Max width of the play area (px)', 'num', { min: 0, max: 15360, step: 20, hint: '0 = use the full width. On very wide screens e.g. 3200 keeps the panels readable.', sel: '.grid' })) : ''}
       ${d.mode === 'fit' ? field(F('display.barColor', 'Colour of the bars', 'text', { hint: 'e.g. #071d49 · empty = page background' })) : ''}

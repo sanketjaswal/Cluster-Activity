@@ -25,7 +25,7 @@
     <main class="grid">
       <section class="panel matrix-panel">
         <div class="panel-head"><h2 data-t="matrixTitle"></h2></div>
-        <table id="matrix"></table>
+        <div class="mx-box"><table id="matrix"></table></div>
         <div class="legend" id="legend"></div>
         <div class="match" id="matchPill"></div>
       </section>
@@ -43,7 +43,6 @@
         </div>
         <div class="submit-wrap">
           <button class="submit" id="btnSubmit"><span data-t="submit"></span></button>
-          <div class="fail-bar" id="failBar"></div>
         </div>
         <div class="info-pop" id="infoPop"></div>
       </section>
@@ -107,6 +106,14 @@
         <div class="res-used" id="resUsed"></div>
       </div>
       <div class="res-card" id="resCard"></div>
+    </div>
+    <div class="fail-pop" id="failPop" role="dialog" aria-modal="true">
+      <div class="fp-card">
+        <div class="fp-ic" id="fpIc"></div>
+        <h3 class="fp-title" data-t="failTitle"></h3>
+        <div class="fp-hint" id="fpHint"></div>
+        <button class="fp-btn" id="btnTryAgain"><span data-t="tryAgain"></span></button>
+      </div>
     </div>
     <div class="refs" id="refs"></div>
     <div class="toast" id="toast"></div>

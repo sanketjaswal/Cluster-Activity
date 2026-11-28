@@ -704,6 +704,13 @@ export class Lab {
     return false;
   }
 
+  // every ball in the tube flies back to its own row (staggered), leaving the tube empty
+  returnAll() {
+    this.cancelDrag();
+    const balls = this.balls.filter((b) => b.state === 'phys' || b.state === 'incoming');
+    balls.forEach((b, i) => this.tween({ dur: 0.01, delay: i * 0.08, done: () => { if (this.balls.includes(b)) this.flyToSlot(b); } }));
+  }
+
   clearTube() {
     for (const b of this.balls) {
       const m = b.mesh;
