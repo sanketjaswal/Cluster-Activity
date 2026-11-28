@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#071D49" />
+  <title>DME Phenotype Decoder</title>
+</head>
+<body>
+  <!-- Layer 1: the activity UI (1920×1080 design, scaled to fit). Texts with data-t come from the admin settings. -->
+  <div class="stage" id="uiStage">
+    <header class="top">
+      <div class="brandline">
+        <div class="kicker"><span class="pulse-dot"></span><span data-t="kicker"></span></div>
+        <h1 data-t="title"></h1>
+      </div>
+      <div class="goal"><span class="goal-ic"></span><span data-t="goal"></span></div>
+      <div class="top-right">
+        <button class="icon-btn" id="btnSound" aria-label="Sound"></button>
+        <button class="icon-btn" id="btnRestart" aria-label="Start over"></button>
+        <img class="logo" alt="Logo" />
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="panel matrix-panel">
+        <div class="panel-head"><h2 data-t="matrixTitle"></h2></div>
+        <table id="matrix"></table>
+        <div class="legend" id="legend"></div>
+        <div class="match" id="matchPill"></div>
+      </section>
+
+      <section class="panel drop-panel" id="dropPanel">
+        <div class="panel-head"><h2 class="teal" data-t="dropTitle"></h2></div>
+        <div class="drop-body" id="dropBody">
+          <div class="rows" id="rows"></div>
+          <div class="bay" id="tubeStage">
+            <i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br bri"></i>
+            <div class="bay-empty" data-t="dropHere"></div>
+            <div class="bay-hint" id="bayHint" data-t="releaseHint"></div>
+          </div>
+          <div class="drag-hint" aria-hidden="true"><i class="dh-ball"></i><i class="dh-hand"></i></div>
+        </div>
+        <div class="submit-wrap">
+          <button class="submit" id="btnSubmit"><span data-t="submit"></span></button>
+          <div class="fail-bar" id="failBar"></div>
+        </div>
+        <div class="info-pop" id="infoPop"></div>
+      </section>
+
+      <section class="panel meter-panel">
+        <div class="panel-head center"><h2 data-t="meterTitle"></h2></div>
+        <div class="meter">
+          <div class="meter-tube">
+            <div class="meter-fill" id="meterFill"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="meter-ticks"><span></span><span></span><span></span></div>
+            <div class="meter-shine"></div>
+          </div>
+          <div class="meter-labels" id="meterLabels"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="precision" data-t="precision"></div>
+      <div class="foot-tags" id="footTags"></div>
+      <button class="refs-btn" id="btnRefs" data-t="refsBtn"></button>
+    </footer>
+  </div>
+
+  <!-- Layer 2: attract / start screen (sits under the 3D canvas so the molecule can float over it) -->
+  <div class="stage" id="attractStage">
+    <div class="att-left">
+      <div class="kicker"><span class="pulse-dot"></span><span data-t="kicker"></span></div>
+      <h1 class="kv">
+        <span class="kv1" data-t="kv1"></span>
+        <span class="kv-dots"></span>
+        <span class="kv2" data-t="kv2"></span>
+      </h1>
+      <p class="att-line" data-t="attLine"></p>
+      <button class="cta" id="btnStart"><span data-t="cta"></span></button>
+    </div>
+    <div class="att-bay">
+      <i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br bri"></i>
+      <div class="att-anchor" id="attractAnchor"></div>
+      <div class="att-legend" id="attLegend"></div>
+    </div>
+    <div class="att-foot" id="attFoot"></div>
+    <svg class="att-wave" viewBox="0 0 1920 220" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 150 C 320 80 560 210 900 140 S 1500 60 1920 130 L1920 220 L0 220Z" fill="#2E6CE0" opacity=".16" />
+      <path d="M0 180 C 380 120 640 230 1000 170 S 1560 110 1920 170 L1920 220 L0 220Z" fill="#1F4FC9" opacity=".22" />
+    </svg>
+    <img class="logo att-logo" alt="Logo" />
+  </div>
+
+  <!-- Layer 3: WebGL (glass tube, balls, molecule) -->
+  <canvas id="gl"></canvas>
+
+  <!-- Layer 4: result, references + toasts (above the canvas) -->
+  <div class="stage" id="topStage">
+    <div class="result" id="result">
+      <div class="res-left">
+        <div class="res-kicker" data-t="resKicker"></div>
+        <div class="res-cluster" id="resCluster"></div>
+        <div class="res-level" id="resLevel"></div>
+        <div class="mol-anchor" id="molAnchor"></div>
+        <div class="res-used" id="resUsed"></div>
+      </div>
+      <div class="res-card" id="resCard"></div>
+    </div>
+    <div class="refs" id="refs"></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <!-- Admin (PIN gate + settings), full-window and not scaled -->
+  <div id="admin"></div>
+
+  <!-- pristine copy of the page body, used by the admin to build its live preview -->
+  <script>window.__DME_BODY = document.body.innerHTML;</script>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

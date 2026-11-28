@@ -1,0 +1,21 @@
+{
+  "name": "dme-phenotype-decoder",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Touchscreen cluster activity: drag OCT biomarker balls into a 3D glass tube to decode the DME phenotype (Inflammation Zone).",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.1.0",
+    "@fontsource/inter": "^5.1.0",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.11",
+    "vite-plugin-singlefile": "^2.0.3"
+  }
+}
