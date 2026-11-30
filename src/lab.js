@@ -83,10 +83,45 @@ const ticksTex = () => canvasTex(1024, 512, (g, w, h) => {
   }
 });
 
+// result background: the veil gradient plus a soft light from above (static texture, no cost per frame)
 const veilTex = () => canvasTex(512, 512, (g, w, h) => {
   const gr = g.createRadialGradient(w * 0.3, h * 0.5, 0, w * 0.5, h * 0.5, w * 0.75);
   gr.addColorStop(0, FX.veil1); gr.addColorStop(0.5, FX.veil2); gr.addColorStop(1, FX.veil3);
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const top = g.createRadialGradient(w * 0.3, 0, 0, w * 0.3, 0, w * 0.45);
+  top.addColorStop(0, 'rgba(255,190,150,0.35)'); top.addColorStop(1, 'rgba(255,190,150,0)');
+  g.fillStyle = top; g.fillRect(0, 0, w, h);
+});
+
+// platform floor ring (drawn once): rings, ticks and arcs in white on black, tinted by the material
+const hudTex = () => canvasTex(1024, 1024, (g, w) => {
+  const c = w / 2;
+  const R = rng(9);
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, w);
+  g.translate(c, c);
+  const ring = (r, lw, a, dash) => { g.beginPath(); g.setLineDash(dash || []); g.lineWidth = lw; g.strokeStyle = `rgba(255,255,255,${a})`; g.arc(0, 0, r * c, 0, Math.PI * 2); g.stroke(); };
+  ring(0.98, 4, 0.85); ring(0.94, 2, 0.4); ring(0.82, 3, 0.5, [28, 14]); ring(0.7, 2, 0.35); ring(0.58, 10, 0.18);
+  g.setLineDash([]);
+  for (let i = 0; i < 160; i++) {
+    const a = (i / 160) * Math.PI * 2;
+    const r0 = i % 5 ? 0.87 : 0.84;
+    g.strokeStyle = `rgba(255,255,255,${i % 5 ? 0.3 : 0.75})`; g.lineWidth = i % 5 ? 2 : 3;
+    g.beginPath(); g.moveTo(Math.cos(a) * r0 * c, Math.sin(a) * r0 * c); g.lineTo(Math.cos(a) * 0.91 * c, Math.sin(a) * 0.91 * c); g.stroke();
+  }
+  g.lineCap = 'round';
+  for (let i = 0; i < 8; i++) {
+    const r = (0.62 + R() * 0.32) * c;
+    const a0 = R() * Math.PI * 2;
+    g.lineWidth = 8 + R() * 10; g.strokeStyle = `rgba(255,255,255,${0.35 + R() * 0.5})`;
+    g.beginPath(); g.arc(0, 0, r, a0, a0 + 0.35 + R() * 0.9); g.stroke();
+  }
+});
+
+// soft vertical light (bright at the bottom, fading up)
+const beamTex = () => canvasTex(64, 256, (g, w, h) => {
+  const gr = g.createLinearGradient(0, h, 0, 0);
+  gr.addColorStop(0, 'rgba(255,255,255,0.85)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.fillStyle = gr; g.fillRect(0, 0, w, h);
 });
 
 function ballTex(bm) {
@@ -273,6 +308,13 @@ export class Lab {
     }
   }
 
+  // light mode for slow PCs: render at 1× pixels
+  setLite() {
+    this.lite = true;
+    this.renderer.setPixelRatio(1);
+    this.resize();
+  }
+
   resize() {
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
@@ -410,7 +452,7 @@ export class Lab {
     // pedestal
     const body = new THREE.Mesh(
       new THREE.CylinderGeometry(1.62, 1.78, PED_H, 96),
-      new THREE.MeshPhysicalMaterial({ color: '#0f2d66', metalness: 0.65, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.1 }),
+      new THREE.MeshPhysicalMaterial({ color: FX.pedestalColor || '#0f2d66', metalness: 0.65, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.1 }),
     );
     body.position.y = -PED_H / 2;
     g.add(body);
@@ -426,7 +468,7 @@ export class Lab {
     const ring1 = new THREE.Mesh(ringGeo, this.ringMat);
     ring1.position.y = -0.03;
     g.add(ring1);
-    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.018, 8, 160).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2E6CE0', toneMapped: false }));
+    const ring2 = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.018, 8, 160).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: FX.ring2Color || '#2E6CE0', toneMapped: false }));
     ring2.position.y = -PED_H + 0.03;
     g.add(ring2);
 
@@ -924,6 +966,7 @@ export class Lab {
           mol.attach(m);
           m.position.copy(pts[i]);
           m.lookAt(this.camera.position);
+          sfx.node(i);
           arrived++;
           if (arrived === n) this.bond(pts, R, ballR, col, onReveal);
         },
@@ -979,6 +1022,8 @@ export class Lab {
     mol.add(ringA, ringB);
     this.tween({ dur: 0.9, delay: 0.4, ease: E.outBack, update: (k) => { ringA.scale.setScalar(Math.max(0.0001, k)); ringB.scale.setScalar(Math.max(0.0001, k)); } });
 
+    if (FX.holo) this.buildPlatform(R, col);
+
     const swarm = this.makeSwarm(28, R * 1.2, R * 1.75, R * 0.05);
     mol.add(swarm.mesh);
     this.molSwarm = swarm;
@@ -1002,6 +1047,66 @@ export class Lab {
     });
     this.tween({ dur: 0.5, delay: 0.75, update: (k) => { halo.scale.setScalar(R * (3.2 + Math.sin(k * Math.PI) * 1.6)); } });
     this.mode = 'result';
+  }
+
+  // 3D light platform under the result cluster (client reference): a dark podium with glowing edge rings,
+  // a turning HUD ring on the floor and soft light rising from it. One small group, two rotations per frame.
+  buildPlatform(R, col) {
+    if (!this.hudTexture) { this.hudTexture = hudTex(); this.beamTexture = beamTex(); }
+    const c1 = new THREE.Color(FX.holoColor || '#9fd8ff');
+    const c2 = new THREE.Color(cfg.theme.pink || '#e5578b').lerp(new THREE.Color(cfg.theme.violet2 || '#a25cf7'), 0.35);
+    const op = FX.holoOpacity;
+    const g = new THREE.Group();
+    g.position.copy(this.mol.position);
+    g.position.y -= R * 1.4;
+    g.rotation.x = 0.36; // tilt the top towards the visitor
+    this.scene.add(g);
+    const PR = R * 0.95;
+    const PH = R * 0.17;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(PR, PR * 1.04, PH, 72, 1), new THREE.MeshStandardMaterial({ color: FX.pedestalColor || '#1c1d74', metalness: 0.7, roughness: 0.3, emissive: '#120c3a', emissiveIntensity: 0.6 }));
+    body.position.y = -PH / 2;
+    g.add(body);
+    const edgeMat = new THREE.MeshBasicMaterial({ color: c1, toneMapped: false, transparent: true, opacity: 0 });
+    const edgeTop = new THREE.Mesh(new THREE.TorusGeometry(PR, R * 0.018, 8, 120).rotateX(Math.PI / 2), edgeMat);
+    const edgeBot = new THREE.Mesh(new THREE.TorusGeometry(PR * 1.04, R * 0.012, 8, 120).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: c2, toneMapped: false, transparent: true, opacity: 0 }));
+    edgeBot.position.y = -PH;
+    g.add(edgeTop, edgeBot);
+    const disk = (size, tint, y) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), addBlend(new THREE.MeshBasicMaterial({ map: this.hudTexture, color: tint, opacity: 0, toneMapped: false })));
+      m.position.y = y;
+      m.renderOrder = 22;
+      g.add(m);
+      return m;
+    };
+    const top = disk(PR * 1.9, c1, 0.002);
+    const floorA = disk(PR * 2.7, c2, -PH - 0.01);
+    const floorB = disk(PR * 2.1, c1, -PH - 0.005);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(PR * 3.6, PR * 3.6).rotateX(-Math.PI / 2), addBlend(new THREE.MeshBasicMaterial({ map: this.radial, color: c1.clone().lerp(c2, 0.5), opacity: 0, toneMapped: false })));
+    glow.position.y = -PH - 0.02;
+    g.add(glow);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(PR * 0.9, PR * 0.97, R * 1.5, 48, 1, true), addBlend(new THREE.MeshBasicMaterial({ map: this.beamTexture, color: c1, opacity: 0, toneMapped: false, side: THREE.DoubleSide })));
+    beam.position.y = R * 0.75;
+    beam.renderOrder = 21;
+    g.add(beam);
+    this.platform = { g, top, floorA, floorB, beam, glow, edgeMat, edgeBot, k: 0, op };
+    this.tween({ dur: 1.0, delay: 0.3, ease: E.outCubic, update: (k) => { this.platform.k = k; g.scale.setScalar(0.85 + 0.15 * k); } });
+  }
+
+  updatePlatform(t) {
+    const P = this.platform;
+    const sp = FX.holoSpeed;
+    const k = P.k * P.op;
+    P.top.rotation.y = t * 0.25 * sp;
+    P.floorA.rotation.y = -t * 0.12 * sp;
+    P.floorB.rotation.y = t * 0.18 * sp;
+    const pulse = 0.85 + Math.sin(t * 2.2) * 0.15;
+    P.top.material.opacity = k * 0.9;
+    P.floorA.material.opacity = k * 0.75;
+    P.floorB.material.opacity = k * 0.6;
+    P.glow.material.opacity = k * 0.55 * pulse;
+    P.beam.material.opacity = k * 0.28 * pulse;
+    P.edgeMat.opacity = Math.min(1, k * 1.2);
+    P.edgeBot.material.opacity = Math.min(1, k);
   }
 
   // ---------------------------------------------------------------- failed formation
@@ -1096,6 +1201,7 @@ export class Lab {
       this.mol = null;
     }
     this.molSwarm = null;
+    if (this.platform) { this.scene.remove(this.platform.g); this.platform = null; }
     this.balls = [];
     this.tube.visible = true;
     this.slotsVisible = true;
@@ -1149,6 +1255,7 @@ export class Lab {
       this.mol.rotation.x = Math.sin(t * 0.45) * 0.22 * this.molSpin;
       if (this.molCore) this.molCore.material.emissiveIntensity = 0.45 + Math.sin(t * 3) * 0.2;
       if (this.molSwarm) this.molSwarm.update(t, this.molSwarmK);
+      if (this.platform) this.updatePlatform(t);
     }
 
     if (this.attract.visible) {

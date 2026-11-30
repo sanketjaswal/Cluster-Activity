@@ -54,11 +54,27 @@ boxes on every resize (window, fullscreen, zoom). *Fit* keeps 16:9 with bars, *S
 
 Preview without touching: `index.html?demo=play` or `?demo=result&mix=irf,irf,srf,ez,ihrf,ihrf,ihrf`.
 
+## Look, sound & performance (v5)
+- **Theme presets** (admin › Look & feel): Vibrant Violet (default, client reference), Clinical Blue, Ocean Teal, Coral Sunrise,
+  Aurora, plus your own saved themes. Any colour edit makes the theme “Custom”.
+- **Background on every screen** (`src/bgfx.js`): colour glows, a retina “eye” (painted once, static) and a particle
+  wave (small 2D canvas, capped frame rate). Size, position, colours and speed are all in *Background & effects*.
+- **Result screen**: the original cluster animation plus a 3D light platform under it (podium with glowing rings, turning
+  floor ring, soft rising light), set in *Motion & 3D › Cluster animation*.
+- **Meter**: one smooth yellow → red liquid gradient across the whole tube, surface wave; Cluster 4 fills it to 100 %.
+- **Sound**: synthesised “bio-lab” set timed to the animation (whoosh on release, bloop on landing, a rising tick per ball joining the cluster, chord + whoomp on reveal) or classic beeps, each effect with its own volume and a ▶ test button.
+- **Fonts & text sizes**: font + size slider for titles, headings and body text.
+- **Logos**: AbbVie + Ozurdex, each replaceable and sizeable, with show/hide per screen.
+- **Performance**: *Quality = Auto* measures the frame rate after start-up and switches to light effects below ~27 fps
+  (1× render resolution, fewer particles, no CSS loops). *Always light* / *Always full* are available too.
+
 ## Files
 - `src/data.js` — default copy/science (biomarkers, cluster profiles, mediators, footnotes)
 - `src/config.js` — settings store (defaults + admin overrides) and the exact-match decoder rule
 - `src/admin.js`, `src/admin.css` — the admin panel + live preview
 - `src/app.js` — UI and flow (`src/main.js` is just the entry)
+- `src/bgfx.js` — living background (glows, eye, particle wave)
+- `src/audio.js` — synthesised sound sets
 - `src/lab.js` — three.js: glass tube, ball physics, liquid + cytokine particles, drag/drop, cluster animation
 - `src/oct.js` — procedural OCT B-scan in the Midena annotation colours (illustrative)
 - `src/style.css`, `index.html` — layout and styling

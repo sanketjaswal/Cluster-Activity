@@ -7,9 +7,17 @@
   <title>DME Phenotype Decoder</title>
 </head>
 <body>
+  <!-- Layer 0: living background for every screen (colour glows, retina eye, particle wave) -->
+  <div class="stage" id="bgStage" aria-hidden="true">
+    <div id="bgGlow"><i class="g1"></i><i class="g2"></i><i class="g3"></i></div>
+    <div id="bgEye"><canvas></canvas><i class="eye-pupil"></i><i class="eye-shine"></i></div>
+  </div>
+  <canvas id="bgWave" aria-hidden="true"></canvas>
+
   <!-- Layer 1: the activity UI (1920×1080 design, scaled to fit). Texts with data-t come from the admin settings. -->
   <div class="stage" id="uiStage">
     <header class="top">
+      <img class="logo" alt="AbbVie" />
       <div class="brandline">
         <div class="kicker"><span class="pulse-dot"></span><span data-t="kicker"></span></div>
         <h1 data-t="title"></h1>
@@ -18,7 +26,7 @@
       <div class="top-right">
         <button class="icon-btn" id="btnSound" aria-label="Sound"></button>
         <button class="icon-btn" id="btnRestart" aria-label="Start over"></button>
-        <img class="logo" alt="Logo" />
+        <img class="logo2" alt="Ozurdex" />
       </div>
     </header>
 
@@ -51,7 +59,7 @@
         <div class="panel-head center"><h2 data-t="meterTitle"></h2></div>
         <div class="meter">
           <div class="meter-tube">
-            <div class="meter-fill" id="meterFill"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="meter-fill" id="meterFill"><b class="mw mw1"></b><b class="mw mw2"></b><i></i><i></i><i></i><i></i><i></i><i></i></div>
             <div class="meter-ticks"><span></span><span></span><span></span></div>
             <div class="meter-shine"></div>
           </div>
@@ -89,7 +97,8 @@
       <path d="M0 150 C 320 80 560 210 900 140 S 1500 60 1920 130 L1920 220 L0 220Z" fill="#2E6CE0" opacity=".16" />
       <path d="M0 180 C 380 120 640 230 1000 170 S 1560 110 1920 170 L1920 220 L0 220Z" fill="#1F4FC9" opacity=".22" />
     </svg>
-    <img class="logo att-logo" alt="Logo" />
+    <img class="logo att-logo" alt="AbbVie" />
+    <img class="logo2 att-logo2" alt="Ozurdex" />
   </div>
 
   <!-- Layer 3: WebGL (glass tube, balls, molecule) -->
@@ -98,6 +107,7 @@
   <!-- Layer 4: result, references + toasts (above the canvas) -->
   <div class="stage" id="topStage">
     <div class="result" id="result">
+      <div class="res-logos"><img class="logo2" alt="Ozurdex" /><i></i><img class="logo" alt="AbbVie" /></div>
       <div class="res-left">
         <div class="res-kicker" data-t="resKicker"></div>
         <div class="res-cluster" id="resCluster"></div>

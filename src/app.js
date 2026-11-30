@@ -10,6 +10,8 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import './admin.css';
 import defaultLogo from './assets/abbvie-logo.png';
+import defaultLogo2 from './assets/ozurdex-logo.png';
+import { bgfx } from './bgfx.js';
 import { cfg, BIOMARKERS, BM, CATEGORIES, CLUSTERS, LEVELS, TXT, KEYS, COMPONENTS, PREVIEW, SERVER, SERVER_VERSION, shown, fmt, classify, closest, levelFromCounts, total, zeroCounts, bumpStat } from './config.js';
 import { Lab } from './lab.js';
 import { drawOCT } from './oct.js';
@@ -110,6 +112,7 @@ async function applyFonts() {
       } catch { /* bad font file: keep the built-in family */ }
     }
     st.setProperty(`--${role}`, fam);
+    st.setProperty(`--fs-${role}`, Math.max(0.5, Math.min(2, Number(f.size) || 1)));
   }
   await Promise.all(jobs);
 }
@@ -117,6 +120,14 @@ async function applyFonts() {
 function applyTheme() {
   const root = document.documentElement.style;
   for (const [k, v] of Object.entries(cfg.theme)) root.setProperty(`--${k}`, v);
+  const Lk = cfg.look;
+  for (const k of ['glow1', 'glow2', 'glow3', 'eye1', 'eye2', 'eye3', 'wave1', 'wave2']) root.setProperty(`--${k}`, Lk[k]);
+  const pa = Math.max(0.2, Math.min(1, Lk.panelAlpha));
+  const pn = parseInt(String(cfg.theme.panel || '#ffffff').replace('#', '').slice(0, 6), 16) || 0xffffff;
+  root.setProperty('--panel-glass', `rgba(${(pn >> 16) & 255}, ${(pn >> 8) & 255}, ${pn & 255}, ${pa})`);
+  root.setProperty('--logoS', cfg.brand.logoScale);
+  root.setProperty('--logo2S', cfg.brand.logo2Scale);
+  document.body.classList.toggle('title-grad', !!Lk.titleGradient);
   CLUSTERS.forEach((c) => root.setProperty(`--c${c.id}`, c.header));
   document.title = TXT.title.replace(/<[^>]+>/g, '');
 }
@@ -125,6 +136,7 @@ function applyTheme() {
 function build() {
   $$('[data-t]').forEach((el) => { el.innerHTML = fmt(TXT[el.dataset.t]); });
   $$('img.logo').forEach((i) => { i.src = cfg.logo || defaultLogo; });
+  $$('img.logo2').forEach((i) => { i.src = cfg.logo2 || defaultLogo2; });
   $('#btnRestart').innerHTML = ICON.restart;
   $('#btnSound').innerHTML = sfx.muted ? ICON.soundOff : ICON.soundOn;
   $('.goal-ic').innerHTML = ICON.hand;
@@ -220,7 +232,17 @@ function update(counts) {
   const fills = LEVELS.map((l) => l.fill);
   const i0 = Math.floor(lv);
   const fill = i0 >= 4 ? fills[4] : fills[i0] + (fills[i0 + 1] - fills[i0]) * (lv - i0);
-  $('#meterFill').style.height = `${fill}%`;
+  const mf = $('#meterFill');
+  if (mf.style.height !== `${fill}%`) {
+    mf.style.height = `${fill}%`;
+    mf.classList.remove('slosh'); void mf.offsetWidth; mf.classList.add('slosh');
+    clearTimeout(update.slosh);
+    update.slosh = setTimeout(() => mf.classList.remove('slosh'), 1400);
+  }
+  // the gradient spans the whole tube (not the fill), so the colour at the surface goes yellow → red as it rises
+  mf.style.backgroundSize = `100% ${Math.max(40, mf.parentElement.clientHeight - 14)}px`;
+  mf.classList.toggle('full', fill >= 99.5);
+  mf.classList.toggle('waves', !!cfg.fx.meterWave);
   $$('#meterLabels .ml').forEach((el) => {
     el.classList.toggle('active', !!m && +el.dataset.id === m.cluster.id);
     el.classList.toggle('reach', !m && n > 0 && +el.dataset.id === Math.round(lv));
@@ -294,10 +316,10 @@ function showResult(m, counts) {
     <p class="rc-foot">${fmt(TXT.resFoot)}</p>`;
   if (shown('res.oct')) drawOCT($('#octCanvas'), { ...counts, dist: c.dist }, 3 + c.id * 17 + total(counts));
   applyShow();
-  $('#btnAgain').onclick = () => { sfx.tap(); backToPlay(); };
-  $('#btnFinish').onclick = () => { sfx.tap(); goAttract(); };
+  $('#btnAgain').onclick = () => { sfx.restart(); backToPlay(); };
+  $('#btnFinish').onclick = () => { sfx.finish(); goAttract(); };
   $('#result').classList.add('show');
-  state.mode = 'result';
+  setStage('result');
   clearTimeout(resultTimer);
   if (B.resultReturnSec > 0) resultTimer = setTimeout(() => { if (state.mode === 'result') goAttract(); }, B.resultReturnSec * 1000);
 }
@@ -341,7 +363,7 @@ function clearFail() {
 
 // Try again: return (balls fly back to their rows) · clear (tube empties) · keep (balls stay, ±1 badges) · start (start screen)
 function tryAgain(auto) {
-  if (!auto) sfx.tap();
+  if (!auto) sfx.restart();
   hideFailPop();
   const act = B.tryAgain;
   if (act === 'start') { goAttract(); return; }
@@ -427,7 +449,7 @@ function bindInput() {
     state.last = performance.now();
     sfx.unlock();
     // hold the logo for 3 s → admin PIN
-    if (e.target.closest('img.logo')) {
+    if (e.target.closest('img.logo, img.logo2')) {
       clearTimeout(pressTimer);
       pressTimer = setTimeout(() => { pressTimer = null; openAdmin(); }, 3000);
       return;
@@ -469,7 +491,7 @@ function bindInput() {
   $('#btnSubmit').addEventListener('click', submit);
   $('#btnTryAgain').addEventListener('click', () => { if (state.mode === 'failed') tryAgain(); });
   $('#btnRefs').addEventListener('click', openRefs);
-  $('#btnRestart').addEventListener('click', () => { if (state.mode === 'play') { lab.clearTube(); sfx.back(); } });
+  $('#btnRestart').addEventListener('click', () => { if (state.mode === 'play') { lab.clearTube(); sfx.restart(); } });
   $('#btnSound').addEventListener('click', () => {
     sfx.setMuted(!sfx.muted);
     $('#btnSound').innerHTML = sfx.muted ? ICON.soundOff : ICON.soundOn;
@@ -494,11 +516,13 @@ let lab = null;
 async function boot() {
   sfx.setMuted(!B.soundOn);
   sfx.setVolume(B.volume);
+  sfx.configure(cfg.sound);
   if (PREVIEW) document.body.classList.add('is-preview');
   applyTheme();
   build();
   fit();
   setStage('attract');
+  bgfx.init();
   try {
     await Promise.race([
       Promise.all([applyFonts(), document.fonts.load('800 100px Inter'), document.fonts.load('700 40px "Barlow Condensed"')]),
@@ -538,10 +562,11 @@ async function boot() {
   layoutHint();
 
   if (PREVIEW) { window.__dme = { lab, state, cfg }; document.body.classList.add('ready'); bootPreview(); return; }
+  perfGuard();
 
   initAdmin({
-    pause: () => lab.pause(),
-    resume: () => lab.resume(),
+    pause: () => { lab.pause(); bgfx.pause(); },
+    resume: () => { lab.resume(); bgfx.resume(); },
     tryCluster: (id) => { const c = CLUSTERS.find((x) => x.id === id); if (c) playMix(profileKeys(c.profile), true); },
     tryMix: (keys) => playMix(keys, true),
   });
@@ -573,6 +598,36 @@ async function boot() {
 
   window.__dme = { lab, state, classify, closest, cfg }; // handy for on-site debugging from the console
   document.body.classList.add('ready');
+}
+
+// ------------------------------------------------------------------ performance guard
+// look.perf: lite = always light effects · high = never · auto = measure the frame rate for a few seconds
+// (a few times after start-up) and switch to light effects if the screen drops below ~27 fps.
+function goLite() {
+  if (document.body.classList.contains('lite')) return;
+  document.body.classList.add('lite');
+  bgfx.setLite(true);
+  lab.setLite();
+}
+function perfGuard() {
+  const mode = cfg.look.perf;
+  if (mode === 'lite') { goLite(); return; }
+  if (mode === 'high') return;
+  let tries = 0;
+  const sample = () => {
+    if (document.body.classList.contains('lite') || tries++ > 3) return;
+    if (document.hidden || adminOpen()) { setTimeout(sample, 4000); return; }
+    let n = 0;
+    const t0 = performance.now();
+    const f = () => {
+      n++;
+      if (performance.now() - t0 < 3000) requestAnimationFrame(f);
+      else if (n / 3 < 27) goLite(); // ~27 fps: still safe on 30 Hz TVs
+      else setTimeout(sample, 20000);
+    };
+    requestAnimationFrame(f);
+  };
+  setTimeout(sample, 4000);
 }
 
 // ------------------------------------------------------------------ admin live preview (this copy runs in an iframe)

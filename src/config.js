@@ -18,15 +18,17 @@ export const COMPONENTS = [
   { key: 'att.molecule', screen: 'start', label: 'Molecule panel', sel: '.att-bay' },
   { key: 'att.legend', screen: 'start', label: 'Ball legend', sel: '.att-legend' },
   { key: 'att.foot', screen: 'start', label: 'Footnote', sel: '#attFoot', def: false },
-  { key: 'att.wave', screen: 'start', label: 'Bottom wave', sel: '.att-wave' },
-  { key: 'att.logo', screen: 'start', label: 'Logo', sel: '.att-logo' },
+  { key: 'att.wave', screen: 'start', label: 'Bottom wave (old style)', sel: '.att-wave', def: false },
+  { key: 'att.logo', screen: 'start', label: 'AbbVie logo', sel: '.att-logo' },
+  { key: 'att.logo2', screen: 'start', label: 'Ozurdex logo', sel: '.att-logo2' },
   // play screen — header
   { key: 'top.kicker', screen: 'play', group: 'header', label: 'Kicker', sel: '.top .kicker' },
   { key: 'top.title', screen: 'play', group: 'header', label: 'Title', sel: '.top h1' },
   { key: 'top.goal', screen: 'play', group: 'header', label: 'Goal line', sel: '.goal' },
   { key: 'top.sound', screen: 'play', group: 'header', label: 'Sound button', sel: '#btnSound' },
   { key: 'top.restart', screen: 'play', group: 'header', label: 'Restart button', sel: '#btnRestart' },
-  { key: 'top.logo', screen: 'play', group: 'header', label: 'Logo', sel: '.top .logo' },
+  { key: 'top.logo', screen: 'play', group: 'header', label: 'AbbVie logo', sel: '.top .logo' },
+  { key: 'top.logo2', screen: 'play', group: 'header', label: 'Ozurdex logo', sel: '.top .logo2' },
   // matrix
   { key: 'matrix', screen: 'play', group: 'matrix', label: 'Whole matrix panel', sel: '.matrix-panel' },
   { key: 'matrix.title', screen: 'play', group: 'matrix', label: 'Title', sel: '.matrix-panel .panel-head' },
@@ -65,7 +67,56 @@ export const COMPONENTS = [
   { key: 'res.insights', screen: 'result', label: 'Insights', sel: '.rc-insights', def: false },
   { key: 'res.finish', screen: 'result', label: 'Finish button', sel: '#btnFinish' },
   { key: 'res.foot', screen: 'result', label: 'Footnote', sel: '.rc-foot', def: false },
+  { key: 'res.logos', screen: 'result', label: 'Logos (top right)', sel: '.res-logos' },
+  // background (every screen)
+  { key: 'bg.eye', screen: 'play', group: 'background', label: 'Eye (top left)', sel: '#bgEye' },
+  { key: 'bg.wave', screen: 'play', group: 'background', label: 'Particle wave (bottom right)', sel: '#bgWave' },
+  { key: 'bg.glow', screen: 'play', group: 'background', label: 'Colour glows', sel: '#bgGlow' },
 ];
+
+// Colour profiles. Picking one in the admin copies its values; any later edit makes the theme "custom".
+const P = (theme, look, fx) => ({ theme, look, fx });
+export const THEME_PRESETS = {
+  vibrant: { name: 'Vibrant Violet', ...P(
+    { navy: '#14184f', 'navy-2': '#1e2366', ink: '#1a1d4d', royal: '#4b3fe0', blue: '#3d6bff', teal: '#6c4cf1', 'teal-2': '#5338d6', mint: '#b9a8ff', pink: '#e5578b',
+      violet: '#6c4cf1', violet2: '#a25cf7', bg1: '#f2f1ff', bg2: '#e6e2fb', bg3: '#efe3fb', panel: '#ffffff', line: '#e3e0f5', muted: '#62668e', plus: '#2f55d4', minus: '#f4a52a',
+      bay1: '#0b1660', bay2: '#3b28b3', hl: '#fbe1ec' },
+    { glow1: '#b7a6ff', glow2: '#ffc4e2', glow3: '#a9c8ff', eye1: '#ff8a2a', eye2: '#d8264f', eye3: '#5a46d8', wave1: '#3f6bff', wave2: '#b06bff' },
+    { veil1: '#4b2fc4', veil2: '#241878', veil3: '#0c0a33', rimColor: '#C9B8FF', liquidColor: '#a9b8ff', pedestalColor: '#1c1d74', ring2Color: '#8B5CF6', holoColor: '#9fd8ff' }) },
+  clinical: { name: 'Clinical Blue', ...P(
+    { navy: '#071d49', 'navy-2': '#0a1638', ink: '#0b1a3f', royal: '#2e4fd8', blue: '#2d7dd2', teal: '#12968a', 'teal-2': '#0f7f76', mint: '#6fe3d3', pink: '#e5578b',
+      violet: '#12968a', violet2: '#17a597', bg1: '#e7f0f5', bg2: '#dce8ef', bg3: '#e4eef4', panel: '#ffffff', line: '#d6e2ea', muted: '#5b7083', plus: '#1f6fd0', minus: '#f4a52a',
+      bay1: '#0a1d4a', bay2: '#071436', hl: '#e6f4f1' },
+    { glow1: '#bfe8e1', glow2: '#cfe0f5', glow3: '#d7f1ec', eye1: '#ff9a3c', eye2: '#c8323c', eye3: '#2d6fb8', wave1: '#2d7dd2', wave2: '#12968a' },
+    { veil1: '#163E7E', veil2: '#0A2155', veil3: '#040D26', rimColor: '#9EEBFF', liquidColor: '#7fd6e6', pedestalColor: '#0f2d66', ring2Color: '#2E6CE0', holoColor: '#8fe9ff' }) },
+  ocean: { name: 'Ocean Teal', ...P(
+    { navy: '#082f45', 'navy-2': '#0b3a52', ink: '#0d2b3c', royal: '#0b7fa8', blue: '#1597c9', teal: '#0aa3a8', 'teal-2': '#078a90', mint: '#7ee8e0', pink: '#ef5d8d',
+      violet: '#0aa3a8', violet2: '#2ec4e6', bg1: '#ecfbfb', bg2: '#dcf0f6', bg3: '#e2f6f1', panel: '#ffffff', line: '#d2e7ec', muted: '#4f6f7c', plus: '#1478c8', minus: '#f4a52a',
+      bay1: '#052c49', bay2: '#0a6b86', hl: '#dff6f3' },
+    { glow1: '#9fe8e0', glow2: '#a9dcff', glow3: '#c9f3e1', eye1: '#ffb347', eye2: '#d8452f', eye3: '#0b7fa8', wave1: '#1597c9', wave2: '#2ee6c4' },
+    { veil1: '#0d6f8f', veil2: '#06405c', veil3: '#021726', rimColor: '#A6F4FF', liquidColor: '#8ee6ee', pedestalColor: '#073a55', ring2Color: '#16C2D6', holoColor: '#a6f4ff' }) },
+  sunrise: { name: 'Coral Sunrise', ...P(
+    { navy: '#3a1040', 'navy-2': '#4a1550', ink: '#341a3a', royal: '#c2386b', blue: '#e2556f', teal: '#e2556f', 'teal-2': '#c43c5c', mint: '#ffc2a8', pink: '#e5578b',
+      violet: '#e2556f', violet2: '#ff8a5b', bg1: '#fff4f1', bg2: '#fbe4ea', bg3: '#fdeee2', panel: '#ffffff', line: '#f1dde3', muted: '#7a5a6e', plus: '#c2386b', minus: '#f4a52a',
+      bay1: '#2a0f4f', bay2: '#8a2470', hl: '#fde6dc' },
+    { glow1: '#ffc2d4', glow2: '#ffd8b8', glow3: '#e3c4ff', eye1: '#ffb13b', eye2: '#d8264f', eye3: '#8a2470', wave1: '#ff6f91', wave2: '#ffb36b' },
+    { veil1: '#8a2470', veil2: '#4a1550', veil3: '#1a0620', rimColor: '#FFD0C2', liquidColor: '#ffb8c6', pedestalColor: '#3a1040', ring2Color: '#FF6F91', holoColor: '#ffd4c2' }) },
+  aurora: { name: 'Aurora', ...P(
+    { navy: '#0d1f4a', 'navy-2': '#12285c', ink: '#10224a', royal: '#2f6bff', blue: '#2f6bff', teal: '#13b38b', 'teal-2': '#0e9575', mint: '#8ff0cf', pink: '#e5578b',
+      violet: '#2f6bff', violet2: '#16c79a', bg1: '#eef6ff', bg2: '#e1f0f6', bg3: '#e6f7ef', panel: '#ffffff', line: '#d9e6f2', muted: '#566a86', plus: '#2f55d4', minus: '#f4a52a',
+      bay1: '#071a4f', bay2: '#0f5b74', hl: '#e2f5ee' },
+    { glow1: '#a9c8ff', glow2: '#a6f0d8', glow3: '#d4c6ff', eye1: '#ffa23c', eye2: '#d8264f', eye3: '#2f6bff', wave1: '#2f6bff', wave2: '#16e0a0' },
+    { veil1: '#1f4fb8', veil2: '#0d2a6e', veil3: '#040f2c', rimColor: '#B5F5E6', liquidColor: '#9fe6dd', pedestalColor: '#0d2458', ring2Color: '#16C79A', holoColor: '#b5f5e6' }) },
+};
+const LOOK_OPTIONS = {
+  panelAlpha: 0.72, // panel glass opacity (1 = solid white)
+  titleGradient: true, // header title in a dark → violet gradient with an underline
+  eyeSize: 430, eyeX: -200, eyeY: 80, eyeOpacity: 1, eyeSpin: 0, // design px (1920×1080 space)
+  waveDensity: 0.85, waveSpeed: 1, waveOpacity: 0.9, waveHeight: 0.34, waveWidth: 0.6, // height / width as part of the screen
+  glowStrength: 1,
+  fps: 24, // frame rate of the background animation (lower = lighter)
+  perf: 'auto', // auto = switch to light effects when the screen runs slow · high · lite
+};
 
 export const DEFAULTS = {
   text: {
@@ -118,7 +169,7 @@ export const DEFAULTS = {
   categories: { inflammatory: { label: D.CATEGORIES.inflammatory.label }, fluid: { label: D.CATEGORIES.fluid.label }, structural: { label: D.CATEGORIES.structural.label } },
   biomarkers: D.BIOMARKERS.map((b) => ({ dot: '', note: '', ...clone(b) })),
   clusters: clone(D.CLUSTERS),
-  levels: D.LEVELS.map((l, i) => ({ ...clone(l), fill: [3, 14, 39, 64, 92][i] })),
+  levels: D.LEVELS.map((l, i) => ({ ...clone(l), fill: [3, 14, 39, 64, 100][i], ...(i === 0 ? { color: '#8B6CFF' } : {}) })),
   mediators: clone(D.MEDIATORS),
   footnotes: clone(D.FOOTNOTES),
   jobCode: D.JOB_CODE,
@@ -140,11 +191,10 @@ export const DEFAULTS = {
     tryAgain: 'return', // after "not formed" → return: balls fly back · clear: tube empties · keep: balls stay (+1/−1 badges) · start: start screen
   },
 
-  theme: {
-    navy: '#071d49', 'navy-2': '#0a1638', ink: '#0b1a3f', royal: '#2e4fd8', blue: '#2d7dd2', teal: '#12968a', 'teal-2': '#0f7f76',
-    mint: '#6fe3d3', pink: '#e5578b', bg1: '#e7f0f5', bg2: '#dce8ef', panel: '#ffffff', line: '#d6e2ea', muted: '#5b7083',
-    plus: '#1f6fd0', minus: '#f4a52a', bay1: '#0a1d4a', bay2: '#071436',
-  },
+  themePreset: 'vibrant', // which preset the colours came from ('custom' once edited)
+  customThemes: '', // JSON list of themes saved from the admin ([{ name, ...preset }])
+  theme: { ...clone(THEME_PRESETS.vibrant.theme) },
+  look: { ...clone(THEME_PRESETS.vibrant.look), ...LOOK_OPTIONS },
 
   fx: {
     ballSize: 0.43,
@@ -153,9 +203,7 @@ export const DEFAULTS = {
     glassFront: 1.25,
     glassBack: 0.32,
     glassTint: 0.04,
-    rimColor: '#9EEBFF',
     rimStrength: 1.15,
-    liquidColor: '#7fd6e6',
     liquidOpacity: 0.26,
     liquidBase: 1.25,
     liquidRise: 0.075,
@@ -164,8 +212,12 @@ export const DEFAULTS = {
     mediatorDensity: 1,
     glow: 1,
     moleculeSpin: 0.42,
-    veil1: '#163E7E', veil2: '#0A2155', veil3: '#040D26',
+    ...clone(THEME_PRESETS.vibrant.fx),
     failColor: '#E5578B',
+    holo: true, // glowing 3D light platform under the result cluster
+    holoSpeed: 1, // turning speed of its rings
+    holoOpacity: 1, // brightness
+    meterWave: true, // liquid surface wave on the inflammation meter
     pixelRatio: 1.5,
     antialias: true,
   },
@@ -181,12 +233,19 @@ export const DEFAULTS = {
   },
 
   fonts: {
-    title: { family: 'Barlow Condensed', data: '', file: '' },
-    head: { family: 'Barlow Condensed', data: '', file: '' },
-    body: { family: 'Inter', data: '', file: '' },
+    title: { family: 'Barlow Condensed', data: '', file: '', size: 1 },
+    head: { family: 'Barlow Condensed', data: '', file: '', size: 1 },
+    body: { family: 'Inter', data: '', file: '', size: 1 },
+  },
+
+  sound: {
+    style: 'bio', // bio = soft organic lab sounds · classic = the original beeps
+    ui: 0.8, add: 1, remove: 1, form: 1, fail: 1, restart: 1, finish: 1, // 0 = off
   },
 
   logo: '', // data URL; empty = built-in AbbVie logo
+  logo2: '', // data URL; empty = built-in Ozurdex logo
+  brand: { logoScale: 1, logo2Scale: 1 },
   admin: { pin: '2026' },
 };
 

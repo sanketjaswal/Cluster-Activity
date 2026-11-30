@@ -1,7 +1,9 @@
 // Admin panel: PIN gate + every setting of the activity, grouped by category, with a live preview
 // (the real app running in an iframe at the chosen screen size, reloaded with the draft settings).
 // "Save & apply" stores only the differences from the defaults in localStorage and reloads the kiosk.
-import { cfg, DEFAULTS, COMPONENTS, merge, saveConfig, resetConfig, getStats, resetStats, KEYS, SERVER } from './config.js';
+import { cfg, DEFAULTS, COMPONENTS, THEME_PRESETS, merge, saveConfig, resetConfig, getStats, resetStats, KEYS, SERVER } from './config.js';
+import { sfx } from './audio.js';
+import defaultLogo2 from './assets/ozurdex-logo.png';
 
 let enteredPin = ''; // sent with every save to the server
 import defaultLogo from './assets/abbvie-logo.png';
@@ -140,15 +142,21 @@ const TABS = [
   { id: 'result', label: 'Result screen', icon: '★', screen: 'result' },
   { cat: 'Content' },
   { id: 'notes', label: 'Footnotes & job code', icon: '§', screen: 'play' },
-  { cat: 'Look' },
+  { cat: 'Look & feel' },
+  { id: 'themes', label: 'Theme presets', icon: '◈', screen: 'play' },
   { id: 'theme', label: 'Colours', icon: '◐', screen: 'play' },
-  { id: 'fonts', label: 'Fonts', icon: 'Aa', screen: 'start' },
-  { id: 'fx', label: '3D & animation', icon: '◎', screen: 'play' },
-  { id: 'brand', label: 'Logo', icon: '⬡', screen: 'start' },
+  { id: 'background', label: 'Background & effects', icon: '◉', screen: 'play' },
+  { id: 'fonts', label: 'Fonts & text sizes', icon: 'Aa', screen: 'play' },
+  { id: 'brand', label: 'Logos', icon: '⬡', screen: 'start' },
+  { cat: 'Motion & 3D' },
+  { id: 'fx', label: 'Tube & balls', icon: '◎', screen: 'play' },
+  { id: 'cluster', label: 'Cluster animation', icon: '✺', screen: 'result' },
+  { cat: 'Sound' },
+  { id: 'sound', label: 'Sound effects', icon: '♪', screen: 'play' },
   { cat: 'Display' },
   { id: 'display', label: 'Screen size & fit', icon: '▭', screen: 'play' },
   { cat: 'System' },
-  { id: 'behaviour', label: 'Behaviour & sound', icon: '⚙', screen: 'play' },
+  { id: 'behaviour', label: 'Behaviour & touch', icon: '⚙', screen: 'play' },
   { id: 'stats', label: 'Booth stats', icon: '∑' },
   { id: 'system', label: 'PIN & backup', icon: '⛭' },
 ];
@@ -179,12 +187,12 @@ function sectionFields(id) {
         F(`clusters.${i}.insights`, 'Result insights', 'lines', { hint: 'One bullet per line · HTML allowed', sel: '.rc-insights' }),
       ].map((f) => ({ ...f, cluster: c.id, screen: 'result' })), c.header, '.res-card']);
     case 'meter':
-      return draft.levels.map((l, i) => [i === 0 ? 'Empty tube' : `Level ${i} → Cluster ${i}`, [
+      return [['Animation', [F('fx.meterWave', 'Liquid surface wave', 'bool', { sel: '.meter-tube', hint: 'Cluster 4 fills the meter to the top (Level 4 fill = 100 %).' })], null, '.meter-panel']].concat(draft.levels.map((l, i) => [i === 0 ? 'Empty tube' : `Level ${i} → Cluster ${i}`, [
         F(`levels.${i}.name`, i ? 'Level name' : 'Name (internal)'),
         F(`levels.${i}.color`, i ? 'Colour (meter, liquid, glow)' : 'Idle glow colour of the tube', 'color'),
         F(`levels.${i}.text`, 'Label text colour', 'color'),
         F(`levels.${i}.fill`, 'Meter fill at this level (%)', 'range', { min: 0, max: 100, step: 1 }),
-      ], l.color, '.meter-panel']);
+      ], l.color, '.meter-panel']));
     case 'mediators':
       return [
         ['In the tube', [
@@ -283,15 +291,54 @@ function sectionFields(id) {
         T('footNotes', 'Sheet content', '#btnRefs', { type: 'html', hint: PH + '{detect} {rwe} {treat} {key} {abbr}' }),
       ]], ['Job code', [F('jobCode', 'Approved job code', 'text', { hint: 'Shown on the start screen and in the references sheet. Empty = hidden.', sel: '#attFoot', screen: 'start' })]]];
     case 'theme':
-      return [['Brand colours', [
-        ['navy', 'Navy (titles, footer)'], ['navy-2', 'Navy dark (footer text)', '.foot'], ['ink', 'Body text'], ['muted', 'Secondary text'], ['royal', 'Royal blue'],
-        ['blue', 'Blue accents'], ['teal', 'Teal (buttons)', '#btnSubmit'], ['teal-2', 'Teal dark'], ['mint', 'Mint highlights'], ['pink', 'Pink (warnings)'],
-      ].map(([k, l, sel]) => F(`theme.${k}`, l, 'color', { sel }))], ['Surfaces', [
-        ['bg1', 'Page background top'], ['bg2', 'Page background bottom'], ['panel', 'Panel background', '.panel'], ['line', 'Borders'], ['bay1', 'Tube bay top', '#tubeStage'], ['bay2', 'Tube bay bottom', '#tubeStage'],
+      return [['Main colours', [
+        ['violet', 'Primary (buttons, highlights)', '#btnSubmit'], ['violet2', 'Primary light (gradients, glows)', '#btnSubmit'], ['navy', 'Titles & dark text', '.top h1'],
+        ['ink', 'Body text'], ['muted', 'Secondary text'], ['pink', 'Warnings', '.fp-ic'], ['mint', 'Result kicker', '.res-kicker'],
+      ].map(([k, l, sel]) => F(`theme.${k}`, l, 'color', { sel }))], ['Page & panels', [
+        ['bg1', 'Page background 1'], ['bg2', 'Page background 2'], ['bg3', 'Page background 3'], ['panel', 'Panel colour', '.panel'], ['line', 'Borders'],
+        ['bay1', 'Tube bay top', '#tubeStage'], ['bay2', 'Tube bay bottom', '#tubeStage'], ['hl', 'Matrix active column', '#matrix'],
+      ].map(([k, l, sel]) => F(`theme.${k}`, l, 'color', { sel }))], ['Accents', [
+        ['royal', 'Royal blue'], ['blue', 'Blue accents'], ['teal', 'Teal (legacy)'], ['teal-2', 'Teal dark (legacy)'], ['navy-2', 'Navy dark (footer text)', '.foot'],
       ].map(([k, l, sel]) => F(`theme.${k}`, l, 'color', { sel }))], ['Matrix icons', [
-        F('theme.plus', '“+” ball colour', 'color', { sel: '#matrix' }),
-        F('theme.minus', '“–” ball colour', 'color', { sel: '#matrix' }),
+        F('theme.plus', '“+” colour', 'color', { sel: '#matrix' }),
+        F('theme.minus', '“–” colour', 'color', { sel: '#matrix' }),
       ]]];
+    case 'background':
+      return [
+        ['Show / hide', toggles((c) => c.group === 'background')],
+        ['Panels & title', [
+          F('look.panelAlpha', 'Panel glass (1 = solid)', 'range', { min: 0.3, max: 1, step: 0.02, sel: '.panel' }),
+          F('look.titleGradient', 'Gradient title with underline', 'bool', { sel: '.top h1' }),
+        ]],
+        ['Eye (top left)', [
+          F('look.eyeSize', 'Size (px)', 'range', { min: 200, max: 900, step: 10, sel: '#bgEye' }),
+          F('look.eyeX', 'Left position (px)', 'range', { min: -600, max: 400, step: 10, sel: '#bgEye' }),
+          F('look.eyeY', 'Top position (px)', 'range', { min: -400, max: 700, step: 10, sel: '#bgEye' }),
+          F('look.eyeOpacity', 'Opacity', 'range', { min: 0, max: 1, step: 0.05, sel: '#bgEye' }),
+          F('look.eye1', 'Iris colour', 'color', { sel: '#bgEye' }),
+          F('look.eye2', 'Vessels colour', 'color', { sel: '#bgEye' }),
+          F('look.eye3', 'Outer colour', 'color', { sel: '#bgEye' }),
+        ]],
+        ['Particle wave (bottom right)', [
+          F('look.waveDensity', 'Particle amount', 'range', { min: 0.3, max: 2, step: 0.1, sel: '#bgWave' }),
+          F('look.waveSpeed', 'Speed', 'range', { min: 0, max: 3, step: 0.1, sel: '#bgWave' }),
+          F('look.waveOpacity', 'Opacity', 'range', { min: 0, max: 1, step: 0.05, sel: '#bgWave' }),
+          F('look.waveWidth', 'Width (part of the screen)', 'range', { min: 0.2, max: 1, step: 0.05, sel: '#bgWave' }),
+          F('look.waveHeight', 'Height (part of the screen)', 'range', { min: 0.1, max: 0.7, step: 0.02, sel: '#bgWave' }),
+          F('look.wave1', 'Colour 1', 'color', { sel: '#bgWave' }),
+          F('look.wave2', 'Colour 2', 'color', { sel: '#bgWave' }),
+        ]],
+        ['Colour glows', [
+          F('look.glowStrength', 'Strength', 'range', { min: 0, max: 2, step: 0.05, sel: '#bgGlow' }),
+          F('look.glow1', 'Top glow', 'color', { sel: '#bgGlow' }),
+          F('look.glow2', 'Right glow', 'color', { sel: '#bgGlow' }),
+          F('look.glow3', 'Bottom-left glow', 'color', { sel: '#bgGlow' }),
+        ]],
+        ['Performance', [
+          F('look.perf', 'Quality', 'select', { options: [['auto', 'Auto: lighter effects if the screen is slow'], ['high', 'Always full effects'], ['lite', 'Always light (slow PCs)']] }),
+          F('look.fps', 'Background animation frame rate', 'range', { min: 10, max: 60, step: 5, hint: 'Lower = lighter' }),
+        ]],
+      ];
     case 'fx':
       return [
         ['Balls & physics', [
@@ -306,6 +353,11 @@ function sectionFields(id) {
           F('fx.rimStrength', 'Edge glow strength', 'range', { min: 0, max: 3, step: 0.05 }),
           F('fx.glow', 'Back-light & floor glow', 'range', { min: 0, max: 2, step: 0.05 }),
         ], null, '#tubeStage'],
+        ['Pedestal', [
+          F('fx.pedestalColor', 'Pedestal colour', 'color'),
+          F('fx.ring2Color', 'Lower ring colour', 'color'),
+          F('levels.0.color', 'Upper ring & idle glow colour', 'color'),
+        ], null, '#tubeStage'],
         ['Liquid', [
           F('fx.liquidColor', 'Liquid colour (empty tube)', 'color'),
           F('fx.liquidOpacity', 'Liquid opacity', 'range', { min: 0.05, max: 0.8, step: 0.01 }),
@@ -313,27 +365,35 @@ function sectionFields(id) {
           F('fx.liquidRise', 'Rise per ball', 'range', { min: 0, max: 0.2, step: 0.005 }),
           F('fx.bubbles', 'Bubbles', 'range', { min: 0, max: 3, step: 0.1 }),
         ], null, '#tubeStage'],
-        ['Cluster animation', [
-          F('fx.animSpeed', 'Animation speed', 'range', { min: 0.5, max: 2, step: 0.05, hint: '1 = normal, 2 = twice as fast' }),
-          F('fx.moleculeSpin', 'Molecule spin speed', 'range', { min: 0, max: 1.5, step: 0.02 }),
-          F('fx.veil1', 'Result background centre', 'color'),
-          F('fx.veil2', 'Result background middle', 'color'),
-          F('fx.veil3', 'Result background edge', 'color'),
-          F('fx.failColor', '“Not formed” flash colour', 'color', { screen: 'fail' }),
-        ].map((f) => ({ screen: 'result', ...f }))],
         ['Rendering quality', [
           F('fx.pixelRatio', 'Max pixel ratio (lower = faster)', 'range', { min: 0.75, max: 2, step: 0.25 }),
           F('fx.antialias', 'Antialiasing', 'bool'),
         ]],
       ];
+    case 'cluster':
+      return [
+        ['Movement', [
+          F('fx.animSpeed', 'Animation speed', 'range', { min: 0.5, max: 2, step: 0.05, hint: '1 = normal, 2 = twice as fast' }),
+          F('fx.moleculeSpin', 'Spin speed', 'range', { min: 0, max: 1.5, step: 0.02 }),
+        ]],
+        ['Light platform under the cluster', [
+          F('fx.holo', 'Show the platform', 'bool'),
+          F('fx.holoSpeed', 'Ring turning speed', 'range', { min: 0, max: 3, step: 0.1 }),
+          F('fx.holoOpacity', 'Brightness', 'range', { min: 0.2, max: 1.5, step: 0.05 }),
+          F('fx.holoColor', 'Light colour', 'color'),
+          F('fx.pedestalColor', 'Podium colour', 'color'),
+        ]],
+        ['Result background', [
+          F('fx.veil1', 'Centre', 'color'),
+          F('fx.veil2', 'Middle', 'color'),
+          F('fx.veil3', 'Edge', 'color'),
+          F('fx.failColor', '“Not formed” flash colour', 'color', { screen: 'fail' }),
+        ]],
+      ].map(([t, fs]) => [t, fs.map((f) => ({ screen: 'result', ...f }))]);
     case 'behaviour':
       return [
         ['Timing', [
           F('behaviour.idleSec', 'Back to the start screen after no touch for (s)', 'num', { min: 0, max: 900, step: 5, hint: '0 = never' }),
-        ]],
-        ['Sound', [
-          F('behaviour.soundOn', 'Sound on at start', 'bool'),
-          F('behaviour.volume', 'Volume', 'range', { min: 0, max: 1, step: 0.05 }),
         ]],
         ['Touch & keys', [
           F('behaviour.tapToAdd', 'Tap a biomarker row to add a ball (besides dragging)', 'bool', { sel: '#rows' }),
@@ -354,7 +414,55 @@ const TRY_AGAIN = [
   ['start', 'Go back to the start screen'],
 ];
 
-const CUSTOM = { rules: rulesHtml, fonts: fontsHtml, brand: brandHtml, display: displayHtml, stats: statsHtml, system: systemHtml };
+const CUSTOM = { rules: rulesHtml, fonts: fontsHtml, brand: brandHtml, display: displayHtml, stats: statsHtml, system: systemHtml, themes: themesHtml, sound: soundHtml };
+
+// ---------------------------------------------------------------- theme presets
+const PRESET_LOOK = ['glow1', 'glow2', 'glow3', 'eye1', 'eye2', 'eye3', 'wave1', 'wave2'];
+const customThemes = () => { try { const a = JSON.parse(draft.customThemes || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+const currentTheme = () => ({ theme: clone(draft.theme), look: Object.fromEntries(PRESET_LOOK.map((k) => [k, draft.look[k]])), fx: Object.fromEntries(Object.keys(THEME_PRESETS.vibrant.fx).map((k) => [k, draft.fx[k]])) });
+function applyTheme(p, id) {
+  Object.assign(draft.theme, clone(p.theme || {}));
+  for (const k of PRESET_LOOK) if (p.look && p.look[k]) draft.look[k] = p.look[k];
+  for (const [k, v] of Object.entries(p.fx || {})) draft.fx[k] = v;
+  draft.themePreset = id;
+}
+const swatches = (p) => ['violet', 'violet2', 'bg1', 'bg3', 'bay1', 'bay2'].map((k) => p.theme[k]).concat([p.look.eye1, p.look.wave2]).map((c) => `<i style="background:${esc(c)}"></i>`).join('');
+function themesHtml() {
+  const card = (id, p, del) => `<div class="th-card ${draft.themePreset === id ? 'on' : ''}">
+      <button class="th-pick" data-theme="${esc(id)}"><span class="th-prev" style="background:linear-gradient(135deg, ${esc(p.theme.bg1)}, ${esc(p.theme.bg2)} 55%, ${esc(p.theme.bg3)})">
+        <span class="th-bay" style="background:linear-gradient(180deg, ${esc(p.theme.bay1)}, ${esc(p.theme.bay2)})"></span>
+        <span class="th-btn" style="background:linear-gradient(90deg, ${esc(p.theme.violet)}, ${esc(p.theme.violet2)})"></span>
+        <span class="th-eye" style="background:radial-gradient(circle, ${esc(p.look.eye1)}, ${esc(p.look.eye2)} 45%, ${esc(p.look.eye3)})"></span></span>
+        <b>${esc(p.name)}</b><span class="th-sw">${swatches(p)}</span></button>
+      ${del ? `<button class="a-btn ghost sm" data-themedel="${esc(id)}">Delete</button>` : ''}
+    </div>`;
+  const mine = customThemes();
+  return `<section class="ag"><h3>Pick a look</h3>
+      <p class="ag-p">One tap sets every colour of the app (page, panels, tube, eye, wave, result screen). Fine-tune afterwards under <b>Colours</b> and <b>Background & effects</b>, and the theme becomes “Custom”.</p>
+      <div class="th-grid">${Object.entries(THEME_PRESETS).map(([id, p]) => card(id, p, false)).join('')}</div>
+      <p class="ag-p dim">Current: <b>${esc(draft.themePreset === 'custom' ? 'Custom' : (THEME_PRESETS[draft.themePreset] || mine.find((m) => m.id === draft.themePreset) || { name: 'Custom' }).name)}</b></p>
+    </section>
+    <section class="ag"><h3>My themes</h3>
+      ${mine.length ? `<div class="th-grid">${mine.map((m) => card(m.id, m, true)).join('')}</div>` : '<p class="ag-p dim">No saved themes yet.</p>'}
+      <div class="a-row th-save"><input type="text" id="aThemeName" placeholder="Name, e.g. Booth night" maxlength="40" /><button class="a-btn" data-act="themeSave">Save current colours as a theme</button></div>
+    </section>`;
+}
+
+// ---------------------------------------------------------------- sound
+const SOUNDS = [
+  ['add', 'Ball added to the tube', 'drop'], ['remove', 'Ball taken out', 'back'], ['form', 'Cluster created', 'reveal'], ['fail', 'Cluster not created', 'fail'],
+  ['restart', 'Restart / try again', 'restart'], ['finish', 'Finish', 'finish'], ['ui', 'Buttons & messages', 'tap'],
+];
+function soundHtml() {
+  return `${groupHtml(['General', [
+      F('behaviour.soundOn', 'Sound on at start', 'bool'),
+      F('behaviour.volume', 'Master volume', 'range', { min: 0, max: 1, step: 0.05 }),
+      F('sound.style', 'Sound style', 'select', { options: [['bio', 'Bio-lab (soft, organic)'], ['classic', 'Classic beeps']] }),
+    ]])}
+    <section class="ag"><h3>Each effect</h3><p class="ag-p">0 = off · 1 = normal · 1.5 = louder. ▶ plays it with the current settings.</p>
+      ${SOUNDS.map(([k, l, fn]) => `<div class="snd-row">${field(F(`sound.${k}`, l, 'range', { min: 0, max: 1.5, step: 0.05 }))}<button class="a-btn ghost sm snd-play" data-sound="${fn}" aria-label="Play">▶</button></div>`).join('')}
+    </section>`;
+}
 
 // ---------------------------------------------------------------- field rendering
 function field(f) {
@@ -366,7 +474,7 @@ function field(f) {
     case 'lines': ctl = `<textarea ${p} data-type="lines" rows="${Math.max(3, v.length + 1)}">${esc(v.join('\n'))}</textarea>`; break;
     case 'color': ctl = `<div class="af-color"><input type="color" ${p} data-type="color" value="${hex6(v)}" /><input type="text" ${p} data-type="color" value="${esc(v)}" spellcheck="false" /></div>`; break;
     case 'num': ctl = `<input type="number" ${p} data-type="num" value="${v}" min="${f.min}" max="${f.max}" step="${f.step}" />`; break;
-    case 'range': ctl = `<div class="af-range"><input type="range" ${p} data-type="num" value="${v}" min="${f.min}" max="${f.max}" step="${f.step}" /><output>${v}</output></div>`; break;
+    case 'range': ctl = `<div class="af-range"><input type="range" ${p} data-type="num" ${f.pct ? 'data-pct="1"' : ''} value="${v}" min="${f.min}" max="${f.max}" step="${f.step}" /><output>${f.pct ? `${Math.round(v * 100)} %` : v}</output></div>`; break;
     case 'bool': ctl = `<label class="af-switch"><input type="checkbox" ${p} data-type="bool" ${v ? 'checked' : ''} /><span></span></label>`; break;
     case 'select': ctl = `<select ${p} data-type="text">${f.options.map(([val, lab]) => `<option value="${esc(val)}" ${val === v ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select>`; break;
     default: ctl = `<input type="text" ${p} data-type="text" value="${esc(v)}" />`;
@@ -459,12 +567,13 @@ function adminFace(role) {
 }
 
 function fontsHtml() {
-  return `<section class="ag"><h3>Three font roles</h3><p class="ag-p">Pick a built-in font or upload your own file (.woff2, .woff, .ttf or .otf) for each role. One uploaded file is used for all weights of that role. Keep files small (woff2 is best).</p></section>` +
+  return `<section class="ag"><h3>Three kinds of text</h3><p class="ag-p">For each kind: pick a built-in font or upload your own file (.woff2, .woff, .ttf or .otf), then set its <b>size</b> with the slider (100 % = normal). One uploaded file is used for all weights. Keep files small (woff2 is best).</p></section>` +
     FONT_ROLES.map(([role, label, desc, sample, sel]) => {
       const f = draft.fonts[role];
       return `<section class="ag" data-sel="${esc(sel)}" data-screen="${role === 'body' ? 'play' : 'start'}"><h3>${label}</h3>
         <p class="ag-p">${desc}</p>
-        <div class="ft-sample" style="font-family:${esc(adminFace(role))}, sans-serif">${esc(sample)}</div>
+        <div class="ft-sample" style="font-family:${esc(adminFace(role))}, sans-serif; font-size:${Math.round(28 * (f.size || 1))}px">${esc(sample)}</div>
+        ${field(F(`fonts.${role}.size`, 'Text size', 'range', { min: 0.7, max: 1.5, step: 0.05, pct: true, sel, hint: 'Scales every text of this kind' }))}
         <div class="af"><div class="af-l">Built-in font${f.data ? '<small>Used as fallback while an uploaded file is set</small>' : ''}</div><div class="af-c">
           <select data-path="fonts.${role}.family" data-type="text">${BUILTIN_FONTS.map((n) => `<option ${n === f.family ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
         <div class="af"><div class="af-l">Uploaded file</div><div class="af-c ft-file">
@@ -496,14 +605,18 @@ function displayHtml() {
 }
 
 function brandHtml() {
-  return `<section class="ag" data-sel=".att-logo, .top .logo"><h3>Logo (header, start screen)</h3>
-    <div class="a-logo"><img src="${draft.logo || defaultLogo}" alt="" /></div>
+  const logo = (title, key, def, inputId, resetAct, sel, scale) => `<section class="ag" data-sel="${sel}"><h3>${title}</h3>
+    <div class="a-logo"><img src="${draft[key] || def}" alt="" /></div>
     <div class="a-row">
-      <label class="a-btn">Upload image<input type="file" accept="image/*" id="aLogoFile" hidden /></label>
-      ${draft.logo ? '<button class="a-btn ghost" data-act="logoReset">Use the default logo</button>' : ''}
+      <label class="a-btn">Upload image<input type="file" accept="image/*" id="${inputId}" hidden /></label>
+      ${draft[key] ? `<button class="a-btn ghost" data-act="${resetAct}">Use the built-in logo</button>` : ''}
     </div>
-    <p class="ag-p dim">PNG or SVG with a transparent background, under ~1 MB. Hold the logo for 3 seconds on the touchscreen to open this panel.</p>
+    ${field(F(scale, 'Size', 'range', { min: 0.5, max: 2, step: 0.05, pct: true, sel }))}
   </section>`;
+  return logo('AbbVie logo (header, start, result)', 'logo', defaultLogo, 'aLogoFile', 'logoReset', '.top .logo, .att-logo, .res-logos', 'brand.logoScale') +
+    logo('Ozurdex logo (header, start, result)', 'logo2', defaultLogo2, 'aLogo2File', 'logo2Reset', '.top .logo2, .att-logo2, .res-logos', 'brand.logo2Scale') +
+    groupHtml(['Where they show', [...toggles((c) => /logo/.test(c.key))]]) +
+    `<p class="ag-p dim">PNG or SVG with a transparent background, under ~1 MB. Hold either logo for 3 seconds on the touchscreen to open this panel.</p>`;
 }
 
 function statsHtml() {
@@ -733,7 +846,9 @@ function onInput(e) {
     el.closest('.af-color').querySelectorAll('input').forEach((o) => { if (o !== el) o.value = o.type === 'color' ? hex6(v) : v.trim(); });
   } else setP(draft, path, v);
   const out = el.parentElement.querySelector('output');
-  if (out) out.textContent = v;
+  if (out) out.textContent = el.dataset.pct ? `${Math.round(v * 100)} %` : v;
+  if (/^fonts\.\w+\.size$/.test(path)) { const smp = el.closest('section') && el.closest('section').querySelector('.ft-sample'); if (smp) smp.style.fontSize = `${Math.round(28 * v)}px`; }
+  if (/^(theme\.|look\.(glow|eye|wave)\d$|fx\.(veil\d|rimColor|liquidColor|pedestalColor|ring2Color|holoColor)$)/.test(path) && el.dataset.type === 'color') draft.themePreset = 'custom';
   if (path.startsWith('display.')) scalePreview();
   changed();
 }
@@ -760,10 +875,11 @@ function onChange(e) {
     });
     return;
   }
-  if (el.id === 'aLogoFile' && el.files[0]) {
+  if ((el.id === 'aLogoFile' || el.id === 'aLogo2File') && el.files[0]) {
+    const key = el.id === 'aLogoFile' ? 'logo' : 'logo2';
     readFile(el.files[0], false, (url) => {
       if (url.length > 2_500_000) { errors = ['That image is too large to store on the kiosk (keep it under ~1.5 MB).']; markDirty(); return; }
-      draft.logo = url;
+      draft[key] = url;
       errors = [];
       renderTab(true);
       changed();
@@ -846,7 +962,42 @@ function onClick(e) {
     hooks.tryMix && hooks.tryMix(keys);
     return;
   }
+  if (b.dataset.theme) {
+    const id = b.dataset.theme;
+    const p = THEME_PRESETS[id] || customThemes().find((m) => m.id === id);
+    if (p) { applyTheme(p, id); renderTab(true); changed(); }
+    return;
+  }
+  if (b.dataset.themedel) {
+    confirmTap(b, 'Tap again to delete', () => {
+      draft.customThemes = JSON.stringify(customThemes().filter((m) => m.id !== b.dataset.themedel));
+      if (draft.themePreset === b.dataset.themedel) draft.themePreset = 'custom';
+      renderTab(true); changed();
+    });
+    return;
+  }
+  if (b.dataset.sound) {
+    sfx.unlock();
+    sfx.setMuted(false);
+    sfx.setVolume(draft.behaviour.volume);
+    sfx.configure(draft.sound);
+    if (sfx[b.dataset.sound]) sfx[b.dataset.sound]();
+    return;
+  }
   switch (b.dataset.act) {
+    case 'themeSave': {
+      const name = (document.getElementById('aThemeName').value || '').trim() || `My theme ${customThemes().length + 1}`;
+      const id = `my-${Date.now().toString(36)}`;
+      draft.customThemes = JSON.stringify([...customThemes(), { id, name, ...currentTheme() }]);
+      draft.themePreset = id;
+      renderTab(true); changed();
+      break;
+    }
+    case 'logo2Reset':
+      draft.logo2 = '';
+      renderTab(true);
+      changed();
+      break;
     case 'save': {
       errors = validate(draft);
       if (errors.length) { markDirty(); return; }
