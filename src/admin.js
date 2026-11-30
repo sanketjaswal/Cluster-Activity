@@ -1,7 +1,9 @@
 // Admin panel: PIN gate + every setting of the activity, grouped by category, with a live preview
 // (the real app running in an iframe at the chosen screen size, reloaded with the draft settings).
 // "Save & apply" stores only the differences from the defaults in localStorage and reloads the kiosk.
-import { cfg, DEFAULTS, COMPONENTS, merge, saveConfig, resetConfig, getStats, resetStats, KEYS } from './config.js';
+import { cfg, DEFAULTS, COMPONENTS, merge, saveConfig, resetConfig, getStats, resetStats, KEYS, SERVER } from './config.js';
+
+let enteredPin = ''; // sent with every save to the server
 import defaultLogo from './assets/abbvie-logo.png';
 
 let isOpen = false;
@@ -74,7 +76,7 @@ function showPin() {
   const dots = r.querySelector('.pin-dots');
   const paint = () => { dots.innerHTML = Array.from({ length: Math.max(4, code.length) }, (_, i) => `<i class="${i < code.length ? 'on' : ''}"></i>`).join(''); };
   const check = () => {
-    if (code === String(cfg.admin.pin)) { document.removeEventListener('keydown', onKey, true); showPanel(); return; }
+    if (code === String(cfg.admin.pin)) { enteredPin = code; document.removeEventListener('keydown', onKey, true); showPanel(); return; }
     r.querySelector('.pin-box').classList.remove('shake');
     void r.offsetWidth;
     r.querySelector('.pin-box').classList.add('shake');
@@ -519,7 +521,10 @@ function statsHtml() {
 }
 
 function systemHtml() {
-  return `${groupHtml(['Admin PIN', [F('admin.pin', 'PIN (4–8 digits)', 'text', { hint: 'Default 2026. Takes effect after Save & apply.' })]])}
+  return `<section class="ag"><h3>Where settings are saved</h3><p class="ag-p">${SERVER
+    ? '<b>On the server, shared by every screen.</b> Save &amp; apply updates the live link everywhere; other open screens reload by themselves the next time they are on the start screen.'
+    : '<b>On this device only</b> (the app is opened as a file, not from the live link). Use Export / Import to copy them to another screen.'}</p></section>
+    ${groupHtml(['Admin PIN', [F('admin.pin', 'PIN (4–8 digits)', 'text', { hint: 'Default 2026. Takes effect after Save & apply.' })]])}
     <section class="ag"><h3>Opening the admin</h3>
       <p class="ag-p">Hold the logo for 3 seconds · Ctrl + Shift + A · add <code>?admin</code> to the address</p></section>
     <section class="ag"><h3>Backup & copy to another screen</h3>
@@ -845,14 +850,17 @@ function onClick(e) {
     case 'save': {
       errors = validate(draft);
       if (errors.length) { markDirty(); return; }
-      try {
-        saveConfig(diff(DEFAULTS, draft) || {});
-      } catch {
-        errors = ['The kiosk storage is full. Use smaller font / logo files (woff2 fonts, compressed images) and try again.'];
-        markDirty();
-        return;
-      }
-      location.reload();
+      const label = b.textContent;
+      b.disabled = true;
+      b.textContent = SERVER ? 'Saving for all screens…' : 'Saving…';
+      saveConfig(diff(DEFAULTS, draft) || {}, enteredPin)
+        .then(() => location.reload())
+        .catch((err) => {
+          b.disabled = false;
+          b.textContent = label;
+          errors = [SERVER ? err.message : 'The kiosk storage is full. Use smaller font / logo files (woff2 fonts, compressed images) and try again.'];
+          markDirty();
+        });
       break;
     }
     case 'close':
@@ -894,7 +902,7 @@ function onClick(e) {
       changed();
       break;
     case 'resetAll':
-      confirmTap(b, 'Tap again to reset everything', () => { resetConfig(); location.reload(); });
+      confirmTap(b, 'Tap again to reset everything', () => { resetConfig(enteredPin).then(() => location.reload()).catch((err) => { errors = [err.message]; markDirty(); }); });
       break;
     case 'logoReset':
       draft.logo = '';

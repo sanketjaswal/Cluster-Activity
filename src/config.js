@@ -17,7 +17,7 @@ export const COMPONENTS = [
   { key: 'att.cta', screen: 'start', label: 'Start button', sel: '#btnStart' },
   { key: 'att.molecule', screen: 'start', label: 'Molecule panel', sel: '.att-bay' },
   { key: 'att.legend', screen: 'start', label: 'Ball legend', sel: '.att-legend' },
-  { key: 'att.foot', screen: 'start', label: 'Footnote', sel: '#attFoot' },
+  { key: 'att.foot', screen: 'start', label: 'Footnote', sel: '#attFoot', def: false },
   { key: 'att.wave', screen: 'start', label: 'Bottom wave', sel: '.att-wave' },
   { key: 'att.logo', screen: 'start', label: 'Logo', sel: '.att-logo' },
   // play screen — header
@@ -36,7 +36,7 @@ export const COMPONENTS = [
   // drop zone
   { key: 'drop.title', screen: 'play', group: 'drop', label: 'Title', sel: '.drop-panel .panel-head' },
   { key: 'drop.name', screen: 'play', group: 'drop', label: 'Full biomarker names', sel: '.row-full' },
-  { key: 'drop.info', screen: 'play', group: 'drop', label: 'Info (i) buttons', sel: '.info-btn' },
+  { key: 'drop.info', screen: 'play', group: 'drop', label: 'Info (i) buttons', sel: '.info-btn', def: false },
   { key: 'drop.pips', screen: 'play', group: 'drop', label: 'Level dots', sel: '.pips' },
   { key: 'drop.minus', screen: 'play', group: 'drop', label: 'Minus buttons', sel: '.minus-btn' },
   { key: 'drop.here', screen: 'play', group: 'drop', label: '“Drop here” label', sel: '.bay-empty' },
@@ -50,21 +50,21 @@ export const COMPONENTS = [
   { key: 'foot', screen: 'play', group: 'foot', label: 'Whole footer bar', sel: '.foot' },
   { key: 'foot.precision', screen: 'play', group: 'foot', label: 'Footer line', sel: '.precision' },
   { key: 'foot.tags', screen: 'play', group: 'foot', label: 'Category tags', sel: '.foot-tags' },
-  { key: 'foot.refs', screen: 'play', group: 'foot', label: 'References button', sel: '#btnRefs' },
+  { key: 'foot.refs', screen: 'play', group: 'foot', label: 'References button', sel: '#btnRefs', def: false },
   // feedback
   { key: 'fb.bar', screen: 'fail', group: 'feedback', label: '“No cluster formed” pop-up', sel: '.fp-card' },
-  { key: 'fb.hint', screen: 'fail', group: 'feedback', label: 'Closest-cluster hint in the pop-up', sel: '#fpHint' },
-  { key: 'fb.badges', screen: 'fail', group: 'feedback', label: '+1 / −1 badges (when Try again keeps the balls)', sel: '.fix' },
+  { key: 'fb.hint', screen: 'fail', group: 'feedback', label: 'Closest-cluster hint in the pop-up', sel: '#fpHint', def: false },
+  { key: 'fb.badges', screen: 'fail', group: 'feedback', label: '+1 / −1 badges (when Try again keeps the balls)', sel: '.fix', def: false },
   { key: 'fb.toast', screen: 'play', group: 'feedback', label: 'Pop-up messages', sel: '#toast' },
   // result screen
   { key: 'res.kicker', screen: 'result', label: 'Kicker', sel: '.res-kicker' },
   { key: 'res.level', screen: 'result', label: 'Level chip', sel: '#resLevel' },
   { key: 'res.used', screen: 'result', label: 'Balls used', sel: '#resUsed' },
-  { key: 'res.headline', screen: 'result', label: 'Headline', sel: '.rc-headline' },
-  { key: 'res.oct', screen: 'result', label: 'Simulated OCT scan', sel: '.rc-oct' },
-  { key: 'res.insights', screen: 'result', label: 'Insights', sel: '.rc-insights' },
+  { key: 'res.headline', screen: 'result', label: 'Headline', sel: '.rc-headline', def: false },
+  { key: 'res.oct', screen: 'result', label: 'Simulated OCT scan', sel: '.rc-oct', def: false },
+  { key: 'res.insights', screen: 'result', label: 'Insights', sel: '.rc-insights', def: false },
   { key: 'res.finish', screen: 'result', label: 'Finish button', sel: '#btnFinish' },
-  { key: 'res.foot', screen: 'result', label: 'Footnote', sel: '.rc-foot' },
+  { key: 'res.foot', screen: 'result', label: 'Footnote', sel: '.rc-foot', def: false },
 ];
 
 export const DEFAULTS = {
@@ -101,11 +101,11 @@ export const DEFAULTS = {
     resKicker: 'CLUSTER FORMED',
     resLevelSuffix: ' inflammation',
     octCaption: 'Simulated OCT · illustrative',
-    btnAgain: 'PLAY AGAIN',
+    btnAgain: 'Form Another Cluster',
     btnFinish: 'FINISH',
     resFoot: 'Midena E, et al. J Clin Med. 2025;14:7893. {treat}',
 
-    failTitle: 'No cluster formed',
+    failTitle: 'No Cluster Formed',
     failNoHint: 'Match one column exactly',
     failClosest: 'Closest: Cluster {n}',
     tryAgain: 'TRY AGAIN',
@@ -210,9 +210,18 @@ export function merge(def, ov) {
   return typeof ov === typeof def ? ov : def;
 }
 
+// Where the settings live:
+//  · admin live preview → the draft handed in by the admin (window.__DME_PREVIEW)
+//  · served by server.js (the live link) → the shared server settings, written into the page as
+//    window.__DME_SERVER, so every screen shows the same setup
+//  · opened as a plain file (offline kiosk) → this browser's localStorage
+export const SERVER = typeof window !== 'undefined' && !window.__DME_PREVIEW && !!window.__DME_SERVER;
+export const SERVER_VERSION = SERVER ? window.__DME_SERVER.v || 0 : 0;
+
 function load() {
   // admin live preview: the parent window hands the draft settings to this (iframe) copy of the app
   if (typeof window !== 'undefined' && window.__DME_PREVIEW) return merge(DEFAULTS, window.__DME_PREVIEW.cfg);
+  if (SERVER) return merge(DEFAULTS, window.__DME_SERVER.settings || {});
   try {
     const raw = localStorage.getItem(STORE_KEY);
     return raw ? merge(DEFAULTS, JSON.parse(raw)) : clone(DEFAULTS);
@@ -225,12 +234,27 @@ export const cfg = load();
 
 export const PREVIEW = typeof window !== 'undefined' && !!window.__DME_PREVIEW;
 
-export function saveConfig(next) {
-  localStorage.setItem(STORE_KEY, JSON.stringify(next)); // throws when the kiosk storage is full
+/** Save the settings (diff vs defaults). On the live link they go to the server for every screen. */
+export async function saveConfig(next, pin) {
+  if (!SERVER) { localStorage.setItem(STORE_KEY, JSON.stringify(next)); return; } // throws when the kiosk storage is full
+  await serverCall('PUT', { pin, settings: next });
+}
+async function serverCall(method, body) {
+  let r;
+  try {
+    r = await fetch('/api/config', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error('Could not reach the server. Check the internet connection and try again.');
+  }
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error(r.status === 403 ? 'The server rejected the PIN. Reload the page and log in again.' : r.status === 413 ? 'The settings are too large. Use smaller font / logo files.' : j.error || `Server error (${r.status})`);
+  }
 }
 export const shown = (key) => cfg.show[key] !== false;
-export function resetConfig() {
-  localStorage.removeItem(STORE_KEY);
+export async function resetConfig(pin) {
+  if (SERVER) await serverCall('DELETE', { pin });
+  else localStorage.removeItem(STORE_KEY);
 }
 
 // ---------------------------------------------------------------- aliases used by the app

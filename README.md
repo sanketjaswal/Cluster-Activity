@@ -32,12 +32,25 @@ PIN, export/import, factory reset). A search box finds any setting.
 
 The right-hand **live preview** runs the real app at the chosen screen size with the unsaved settings
 (Start / Play / Not formed / Result, any cluster) and outlines the part of the page you are editing.
-**Save & apply** stores only the changes in this browser (localStorage) and reloads. Use *Export settings* to back up
-or copy them to another screen. Fonts and logos are stored too, so prefer small .woff2 files.
+**Save & apply** stores only the changes and reloads:
+- on the **live link** (served by `server.js`) they go to the server and apply to **every screen**. Other open screens
+  check every 20 s and reload by themselves the next time they are on the start screen;
+- when `dist/index.html` is opened as a plain file (offline kiosk) they stay in that browser (localStorage).
 
-## Wide screens
-Default display mode is **Fill width**: the height fits and the play screen widens to the screen (e.g. 3840×1080);
-start and result screens stay centred. *Fit* keeps 16:9 with bars, *Stretch* fills every pixel.
+Use *Export settings* to back up or copy them. Fonts and logos are stored too, so prefer small .woff2 files.
+
+## Hosting (Heroku) + shared settings
+`npm start` runs `server.js`: it serves the build and keeps the admin settings.
+- `MONGODB_URI` (Heroku config var) → settings in MongoDB (`MONGODB_DB`, default `dme_decoder`, collection `settings`).
+  **Set this on Heroku**: without it the settings go to `data/settings.json`, which Heroku wipes on every restart/deploy.
+- API: `GET /api/config`, `GET /api/config/version`, `PUT /api/config` `{pin, settings}`, `DELETE /api/config` `{pin}`
+  (factory reset). Writes need the current admin PIN.
+
+## Screen sizes (65" TV, laptops, wide screens)
+Default display mode is **Fill screen**: the 1920×1080 design is scaled to the screen and the layout grows to its full
+width and height (16:9 TV, 16:10 / 4:3 laptops, ultra-wide). The play area is capped at 2.2 × the height and centred,
+so panels never run edge to edge; start and result screens stay centred. The 3D tube, balls and molecule follow their
+boxes on every resize (window, fullscreen, zoom). *Fit* keeps 16:9 with bars, *Stretch* fills every pixel.
 
 Preview without touching: `index.html?demo=play` or `?demo=result&mix=irf,irf,srf,ez,ihrf,ihrf,ihrf`.
 

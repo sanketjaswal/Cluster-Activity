@@ -425,10 +425,6 @@ body.no-mix #matrix .you { display: none; }
 /* submit + inline fail bar */
 .submit-wrap { position: relative; margin-top: 18px; height: 84px; }
 .submit-wrap .submit { margin-top: 0; width: 100%; height: 100%; }
-  position: absolute; inset: 0; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 3px var(--pink), 0 12px 28px rgba(229, 87, 139, 0.25);
-  display: flex; align-items: center; gap: 12px; padding: 0 22px; opacity: 0; pointer-events: none; transform: scale(0.96); transition: opacity 0.3s, transform 0.3s;
-}
-@keyframes failShake { 20%, 60% { translate: -8px 0; } 40%, 80% { translate: 8px 0; } }
 .fb-chip { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 20px; font: 800 17px/1 var(--body); white-space: nowrap; }
 .fb-chip i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px rgba(7, 29, 73, 0.2); }
 .fb-chip.more { background: #e8eeff; color: var(--royal); }
@@ -593,3 +589,17 @@ body.no-foot .grid { height: auto; bottom: 40px; }
 .ml b { white-space: nowrap; }
 #matchPill.on { background: linear-gradient(90deg, #e8f8f5, #f3fbfa); border-color: #bfe8e1; }
 #matchPill.no { background: linear-gradient(90deg, #fff4f7, #fffafb); border-color: #f6c6d6; }
+
+/* ================================================================== v4: comfortable spacing
+   Wider outer margins and gaps so the panels never run edge to edge; the play area is also capped
+   at 2.2 × the screen height (fit() → --gmax) and centred on wide screens. */
+:root { --gut: 96px; }
+.top { height: 136px; padding-top: 6px; }
+.grid { top: 136px; bottom: 108px; gap: 40px; }
+body.no-foot .grid { bottom: 56px; }
+.panel { padding: 32px 34px; border-radius: 24px; }
+.panel-head { margin-bottom: 22px; }
+.drop-body { grid-template-columns: 320px 1fr; gap: 26px; }
+.rows { gap: 14px; }
+.submit-wrap { margin-top: 24px; height: 78px; }
+.foot { bottom: 22px; height: 56px; }

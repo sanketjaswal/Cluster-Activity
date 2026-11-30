@@ -10,7 +10,7 @@ import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 import './admin.css';
 import defaultLogo from './assets/abbvie-logo.png';
-import { cfg, BIOMARKERS, BM, CATEGORIES, CLUSTERS, LEVELS, TXT, KEYS, COMPONENTS, PREVIEW, shown, fmt, classify, closest, levelFromCounts, total, zeroCounts, bumpStat } from './config.js';
+import { cfg, BIOMARKERS, BM, CATEGORIES, CLUSTERS, LEVELS, TXT, KEYS, COMPONENTS, PREVIEW, SERVER, SERVER_VERSION, shown, fmt, classify, closest, levelFromCounts, total, zeroCounts, bumpStat } from './config.js';
 import { Lab } from './lab.js';
 import { drawOCT } from './oct.js';
 import { sfx } from './audio.js';
@@ -60,7 +60,8 @@ function fit() {
   st.setProperty('--sy', sy);
   st.setProperty('--W', `${W}px`);
   st.setProperty('--ox', `${(W - 1920) / 2}px`);
-  st.setProperty('--gmax', D.maxWidth > 0 ? `${D.maxWidth}px` : '100000px');
+  // play-area width cap: admin value, or by default 2.2 × the height so panels never run edge to edge on wide screens
+  st.setProperty('--gmax', `${D.maxWidth > 0 ? D.maxWidth : Math.round(H * 2.2)}px`);
   document.body.style.background = D.mode === 'fit' && D.barColor ? D.barColor : '';
   requestAnimationFrame(layoutHint);
 }
@@ -520,7 +521,19 @@ async function boot() {
   });
   update(zeroCounts());
   lab.resize();
-  addEventListener('resize', () => { fit(); lab.resize(); });
+  // keep the 3D tube / balls / molecule glued to their boxes whenever anything changes size
+  // (window resize, fullscreen, browser zoom, TV scaling, fonts finishing loading, panels switched)
+  let relayout = 0;
+  const reflow = () => { cancelAnimationFrame(relayout); relayout = requestAnimationFrame(() => { fit(); lab.resize(); layoutHint(); }); };
+  addEventListener('resize', reflow);
+  document.addEventListener('fullscreenchange', reflow);
+  window.visualViewport && visualViewport.addEventListener('resize', reflow);
+  document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', reflow);
+  if (window.ResizeObserver) {
+    let first = true;
+    const ro = new ResizeObserver(() => { if (first) { first = false; return; } cancelAnimationFrame(relayout); relayout = requestAnimationFrame(() => { lab.layout(); layoutHint(); }); });
+    ['#tubeStage', '#rows', '#attractAnchor', '#molAnchor'].forEach((sel) => { const el = $(sel); if (el) ro.observe(el); });
+  }
   bindInput();
   layoutHint();
 
@@ -533,7 +546,17 @@ async function boot() {
     tryMix: (keys) => playMix(keys, true),
   });
 
+  // live link: settings saved on another screen → reload here once this screen is back on the start screen
+  let newSettings = false;
+  if (SERVER) {
+    setInterval(() => {
+      if (newSettings || document.hidden) return;
+      fetch('/api/config/version', { cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j && j.v && j.v !== SERVER_VERSION) newSettings = true; }).catch(() => {});
+    }, 20000);
+  }
+
   setInterval(() => {
+    if (newSettings && state.mode === 'attract' && !adminOpen() && state.pointer === null) { location.reload(); return; }
     if (adminOpen()) { state.last = performance.now(); return; }
     if (B.idleSec > 0 && state.mode !== 'attract' && state.mode !== 'forming' && performance.now() - state.last > B.idleSec * 1000 && state.pointer === null) goAttract();
   }, 1000);
