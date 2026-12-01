@@ -937,6 +937,7 @@ export class Lab {
 
     const balls = this.balls.filter((b) => b.state === 'phys' || b.state === 'incoming');
     this.balls = [];
+    this.molBalls = balls; // kept so "Form Another Cluster" can send them back into the jar
     const order = ['irf', 'srf', 'elm', 'ez', 'ihrf'];
     balls.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
     const n = balls.length;
@@ -1195,7 +1196,146 @@ export class Lab {
     });
   }
 
+  // "Form Another Cluster", keeping the visitor's mix: the balls leave the cluster and drop back into the jar
+  // Each ball glides straight to its own resting spot inside the jar (packed from the floor up, no overlaps),
+  // so nothing collides, bounces or splashes, and it plays silently.
+  returnClusterToTube() {
+    const balls = this.molBalls || [];
+    balls.forEach((b) => this.scene.attach(b.mesh));
+    this.resetToPlay();
+    if (!balls.length) return;
+
+    // resting spots in tube space: rows from the floor up, spaced so no two balls touch
+    const lim = T.Ri - BR - 0.02;
+    const gap = BR * 2.06;
+    const perRow = Math.max(1, Math.floor((2 * lim) / gap) + 1);
+    const spots = balls.map((_, i) => {
+      const row = Math.floor(i / perRow);
+      const col = i % perRow;
+      const n = Math.min(perRow, balls.length - row * perRow);
+      const x = n === 1 ? 0 : -lim + (2 * lim * col) / (n - 1);
+      return new V3(n === 1 ? 0 : x * (Math.min(1, ((n - 1) * gap) / (2 * lim))), T.base + BR + row * gap, row % 2 ? 0.12 : -0.12);
+    });
+    // settle the spots offline with the same rules as the jar physics (gravity, ball contact, walls, floor),
+    // so the balls land exactly where they will rest and nothing moves once physics takes over
+    {
+      const floorY = T.base + BR;
+      const wl = T.Ri - BR - 0.005;
+      const P = spots.map((s) => ({ p: s.clone(), q: s.clone() }));
+      const dt = 1 / 120;
+      for (let step = 0; step < 360; step++) {
+        for (const o of P) { const vy = (o.p.y - o.q.y) * 0.9; const vx = (o.p.x - o.q.x) * 0.9; const vz = (o.p.z - o.q.z) * 0.9; o.q.copy(o.p); o.p.x += vx; o.p.z += vz; o.p.y += vy - FX.gravity * dt * dt; }
+        for (let it = 0; it < 5; it++) {
+          for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
+            const a = P[i].p, c = P[j].p;
+            const dx = a.x - c.x, dy = a.y - c.y, dz = a.z - c.z;
+            const d2 = dx * dx + dy * dy + dz * dz;
+            const min = BR * 2;
+            if (d2 < min * min && d2 > 1e-9) { const d = Math.sqrt(d2); const k = ((min - d) / d) * 0.5; a.x += dx * k; a.y += dy * k; a.z += dz * k; c.x -= dx * k; c.y -= dy * k; c.z -= dz * k; }
+          }
+          for (const o of P) {
+            const p = o.p; const r = Math.hypot(p.x, p.z);
+            if (r > wl) { p.x *= wl / r; p.z *= wl / r; }
+            p.z = Math.max(-0.42, Math.min(0.42, p.z));
+            if (p.y < floorY) p.y = floorY;
+          }
+        }
+      }
+      P.forEach((o, i) => spots[i].copy(o.p));
+      spots.sort((a, c) => a.y - c.y);
+    }
+    // lowest balls of the cluster take the lowest spots, left ones the left spots — paths barely cross
+    const order = balls.map((b, i) => i).sort((a, c) => balls[a].mesh.position.y - balls[c].mesh.position.y);
+    const rows = [];
+    order.forEach((bi, k) => { const r = Math.floor(k / perRow); (rows[r] = rows[r] || []).push(bi); });
+    const assign = new Array(balls.length);
+    let si = 0;
+    rows.forEach((r) => r.sort((a, c) => balls[a].mesh.position.x - balls[c].mesh.position.x).forEach((bi) => { assign[bi] = spots[si++]; }));
+
+    const s1 = this.tubeScale * BR;
+    // physics takes over only once every ball sits in its spot — a ball settling early would fall into a spot
+    // that another ball is still flying to, and the overlap would launch them out of the jar
+    let landed = 0;
+    const settle = () => {
+      if (++landed < balls.length) return;
+      for (const b of balls) {
+        if (b.state !== 'incoming') continue;
+        b.p.copy(b.mesh.position);
+        b.prev.copy(b.p);
+        b.v.set(0, 0, 0);
+        b.above = false;
+        b.state = 'phys';
+      }
+    };
+    balls.forEach((b, i) => {
+      b.state = 'incoming';
+      this.balls.push(b);
+      const m = b.mesh;
+      const local = assign[i];
+      const start = m.position.clone();
+      const s0 = m.scale.x;
+      const c1 = new V3();
+      const c2 = new V3();
+      const end = new V3();
+      this.tween({
+        dur: 1.1,
+        delay: 0.15 + spots.indexOf(local) * 0.06, // bottom spots fill first
+        ease: E.inOutCubic,
+        start: () => { start.copy(m.position); },
+        update: (k) => {
+          // recomputed every frame so the path follows the jar even if the layout shifts
+          this.tube.localToWorld(end.copy(local));
+          this.tube.localToWorld(c2.set(local.x, T.H + 1.4, local.z)); // straight down through the mouth
+          c1.copy(start).lerp(c2, 0.35); c1.y = Math.max(start.y, c2.y) + 0.6;
+          const u = 1 - k;
+          m.position.set(0, 0, 0)
+            .addScaledVector(start, u * u * u).addScaledVector(c1, 3 * u * u * k)
+            .addScaledVector(c2, 3 * u * k * k).addScaledVector(end, k * k * k);
+          m.scale.setScalar(s0 + (s1 - s0) * k);
+        },
+        done: () => {
+          if (b.state === 'incoming') { this.tube.attach(m); m.position.copy(local); }
+          settle();
+        },
+      });
+    });
+    this.emit();
+  }
+
+  // "Form Another Cluster", starting over: the cluster breaks apart, the balls fall away, then the jar is empty
+  dropCluster(onDone) {
+    const mol = this.mol;
+    if (!mol) { this.resetToPlay(); if (onDone) onDone(); return; }
+    this.mode = 'forming';
+    this.molSpin = 0;
+    sfx.scatter();
+    const balls = this.molBalls || [];
+    this.molBalls = null;
+    const c = mol.position.clone();
+    balls.forEach((b, i) => {
+      const m = b.mesh;
+      this.scene.attach(m);
+      const p0 = m.position.clone();
+      const v = p0.clone().sub(c).normalize().multiplyScalar(5 + Math.random() * 3);
+      v.y += 3;
+      const s0 = m.scale.x;
+      const spin = (Math.random() - 0.5) * 0.4;
+      this.tween({
+        dur: 1.05,
+        delay: i * 0.03,
+        ease: E.linear,
+        update: (k) => { m.position.set(p0.x + v.x * k, p0.y + v.y * k - 14 * k * k, p0.z + v.z * k); m.scale.setScalar(Math.max(0.0001, s0 * (1 - k * 0.6))); m.rotation.z += spin; },
+        done: () => this.scene.remove(m),
+      });
+    });
+    this.failFlash = 0.6;
+    this.tween({ dur: 0.5, ease: E.inCubic, update: (k) => mol.scale.setScalar(Math.max(0.0001, 1 - k)) });
+    if (this.platform) { const P = this.platform; const k0 = P.k; this.tween({ dur: 0.7, ease: E.inCubic, update: (k) => { P.k = k0 * (1 - k); P.g.scale.setScalar(Math.max(0.0001, 1 - k)); } }); }
+    this.tween({ dur: 1.2, done: () => { this.resetToPlay(); if (onDone) onDone(); } });
+  }
+
   resetToPlay() {
+    this.molBalls = null;
     if (this.mol) {
       this.scene.remove(this.mol);
       this.mol = null;

@@ -185,6 +185,7 @@ function sectionFields(id) {
         F(`clusters.${i}.dist`, 'IRF distribution on the OCT scan', 'select', { options: [['central', 'Central'], ['peripheral', 'Peripheral'], ['both', 'Central & peripheral']] }),
         F(`clusters.${i}.headline`, 'Result headline', 'html', { sel: '.rc-headline' }),
         F(`clusters.${i}.insights`, 'Result insights', 'lines', { hint: 'One bullet per line · HTML allowed', sel: '.rc-insights' }),
+        F(`clusters.${i}.again`, '“Form Another Cluster” button', 'select', { sel: '#btnAgain', options: [['keep', 'Keep the mix: balls go back into the jar'], ['clear', 'Break the cluster, then start with an empty jar']] }),
       ].map((f) => ({ ...f, cluster: c.id, screen: 'result' })), c.header, '.res-card']);
     case 'meter':
       return [['Animation', [F('fx.meterWave', 'Liquid surface wave', 'bool', { sel: '.meter-tube', hint: 'Cluster 4 fills the meter to the top (Level 4 fill = 100 %).' })], null, '.meter-panel']].concat(draft.levels.map((l, i) => [i === 0 ? 'Empty tube' : `Level ${i} → Cluster ${i}`, [

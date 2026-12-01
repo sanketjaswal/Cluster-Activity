@@ -291,6 +291,7 @@ const closeRefs = () => $('#refs').classList.remove('show');
 let resultTimer;
 function showResult(m, counts) {
   const c = m.cluster;
+  state.lastCluster = c;
   $('#resCluster').textContent = clusterName(c.id).toUpperCase();
   $('#resCluster').style.setProperty('--cc', c.header);
   $('#resLevel').innerHTML = `<span style="--lc:${m.level.color}">${m.level.name}${TXT.resLevelSuffix}</span>`;
@@ -403,10 +404,18 @@ function startPlay() {
   update(lab.counts());
 }
 
+// "Form Another Cluster": per cluster (admin setting) either keep the visitor's mix — the balls go back into
+// the jar so they can adjust it — or break the cluster and start again with an empty jar.
 function backToPlay() {
   clearTimeout(resultTimer);
   $('#result').classList.remove('show', 'prep');
-  lab.resetToPlay();
+  state.dropped = true;
+  if (state.lastCluster && state.lastCluster.again === 'clear') {
+    setStage('forming');
+    lab.dropCluster(() => setStage('play'));
+    return;
+  }
+  lab.returnClusterToTube();
   setStage('play');
 }
 

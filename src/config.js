@@ -168,7 +168,8 @@ export const DEFAULTS = {
 
   categories: { inflammatory: { label: D.CATEGORIES.inflammatory.label }, fluid: { label: D.CATEGORIES.fluid.label }, structural: { label: D.CATEGORIES.structural.label } },
   biomarkers: D.BIOMARKERS.map((b) => ({ dot: '', note: '', ...clone(b) })),
-  clusters: clone(D.CLUSTERS),
+  // again: what "Form Another Cluster" does — keep = balls go back into the jar (adjust the same mix) · clear = break the cluster, empty jar
+  clusters: clone(D.CLUSTERS).map((c) => ({ ...c, again: c.id === 4 ? 'clear' : 'keep' })),
   levels: D.LEVELS.map((l, i) => ({ ...clone(l), fill: [3, 14, 39, 64, 100][i], ...(i === 0 ? { color: '#8B6CFF' } : {}) })),
   mediators: clone(D.MEDIATORS),
   footnotes: clone(D.FOOTNOTES),
